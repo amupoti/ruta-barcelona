@@ -7,13 +7,13 @@ Planificador de rutes a peu per Barcelona amb dos modes:
 
 Per a cada ruta indica també la pujada i la baixada totals, la rampa més forta i un perfil d'altitud, per comparar si la ruta recomanada puja més o menys que la més curta.
 
-Tries origen i destí clicant el mapa o escrivint un carrer, i la pàgina compara la ruta més curta amb la recomanada. També mostra les fonts, els refugis climàtics, els lavabos i els jardins d'interior d'illa que trobaràs pel camí.
+Tries origen i destí clicant el mapa o escrivint un carrer o una adreça amb número (per exemple «Mallorca 401»), i la pàgina compara la ruta més curta amb la recomanada. També mostra les fonts, els refugis climàtics, els lavabos i els jardins d'interior d'illa que trobaràs pel camí.
 
 ## Com funciona
 
-L'app és només frontend: `web/index.html` i `web/data.json`, sense servidor.
+L'app és només frontend: `web/index.html`, `web/data.json` i `web/adreces.json`, sense servidor.
 
-- `pipeline/build.py` descarrega les dades obertes, calcula l'ombra i el soroll de cada tram de carrer i escriu `web/data.json`. Només fa servir la biblioteca estàndard de Python.
+- `pipeline/build.py` descarrega les dades obertes, calcula l'ombra i el soroll de cada tram de carrer i escriu `web/data.json`. També escriu `web/adreces.json`, que associa cada número de cada carrer a la cruïlla més propera. Només fa servir la biblioteca estàndard de Python.
 - `web/index.html` carrega `data.json` i calcula les rutes al navegador. Fa servir l'algorisme de Dijkstra amb un cost per tram de `longitud × (1 + k × penalització)`, on `k` depèn del control lliscant.
 
 ## Provar-la en local
@@ -31,7 +31,7 @@ python3 -I pipeline/build.py
 ```
 
 - Les descàrregues es guarden a `data/raw/`, que no es puja al repositori.
-- La primera vegada baixa uns 1.250 MB. Gairebé tot són els 15 mapes de soroll i les 16 peces del model del terreny, que no canvien.
+- La primera vegada baixa uns 1.300 MB. Gairebé tot són els 15 mapes de soroll i les 16 peces del model del terreny, que no canvien.
 - Per tornar a baixar algunes fonts: `--refresh=meteo,fonts`.
 - Per tornar-les a baixar totes: `--refresh`.
 - El graf de carrers el serveix CartoBCN, que no sempre respon. Per això n'hi ha una còpia a `data/static/`, que el pipeline fa servir si la descàrrega falla.
@@ -61,6 +61,7 @@ La resta venen d'[Open Data BCN](https://opendata-ajuntament.barcelona.cat/), de
 
 - [Graf viari dels carrers](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/mapa-graf-viari-carrers-wms)
 - [Arbrat viari](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/arbrat-viari), [de parcs](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/arbrat-parcs) i [de zona](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/arbrat-zona)
+- [Adreces dels edificis i portals](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/taula-segimon)
 - [Mapa estratègic de soroll (ràsters)](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/rasters-mapa-estrategic-soroll)
 - [Fonts de beure](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/fonts), [refugis climàtics](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/xarxa-refugis-climatics), [lavabos públics](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/lavabos-publics) i [jardins d'interior d'illa](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/np-jardins-interiors-illa)
 - [Predicció meteorològica del Barcelonès](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/prediccio-meteorologica-del-barcelones) (Servei Meteorològic de Catalunya)
@@ -69,10 +70,11 @@ La resta venen d'[Open Data BCN](https://opendata-ajuntament.barcelona.cat/), de
 
 - **Ombra:** només es compta la dels arbres, segons la mida de cada exemplar. La dels edificis no es té en compte.
 - **Soroll:** ve del mapa de 2022, que no recull els canvis posteriors, com els eixos verds de l'Eixample del 2023.
-- **Carrers:** el graf és del 2019 i els trams són línies rectes entre cruïlles.
+- **Carrers:** el graf és del 2019 i els trams són línies rectes entre cruïlles. Els carrers rebatejats després surten amb el nom antic al mapa, però es poden buscar pel nom nou.
+- **Adreces:** la ruta comença i acaba a la cruïlla més propera al portal, no al portal mateix.
 - **Altitud:** només es té en compte la de les cruïlles, així que la rampa màxima és la mitjana de cada tram. Els ponts i passos elevats prenen l'altitud del terreny de sota.
 
 ## Llicència
 
 - **Codi** (`pipeline/`, `web/index.html` i el workflow): [MIT](LICENSE).
-- **Dades** (`web/data.json` i `data/static/`): deriven d'Open Data BCN (Ajuntament de Barcelona) i de l'ICGC, i mantenen la seva llicència [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ca). Si les reutilitzes, cal citar-ne les fonts.
+- **Dades** (`web/data.json`, `web/adreces.json` i `data/static/`): deriven d'Open Data BCN (Ajuntament de Barcelona) i de l'ICGC, i mantenen la seva llicència [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ca). Si les reutilitzes, cal citar-ne les fonts.

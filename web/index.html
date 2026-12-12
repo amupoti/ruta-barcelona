@@ -93,6 +93,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 #tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:5px 9px;border-radius:6px;white-space:nowrap;display:none;transform:translate(12px,-120%)}
 #load{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;color:var(--ink)}
 .empty{color:var(--soft);font-size:15px}
+#addr-msg{font-size:14px;color:var(--soft);margin:0 0 8px}
+#addr-msg:empty{display:none}
 @media(max-width:860px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:56% minmax(0,1fr)}main{order:-1}aside{padding:20px 16px 28px}h1{font-size:34px}#res{order:-1}aside>header{order:-2}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -120,8 +122,9 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
   </section>
 
   <section aria-label="Trajecte">
-    <div class="field"><span class="dot">A</span><div><label for="from">Des de</label><input type="text" id="from" list="streets" placeholder="Carrer, o clica al mapa" autocomplete="off"></div></div>
-    <div class="field"><span class="dot">B</span><div><label for="to">Fins a</label><input type="text" id="to" list="streets" placeholder="Carrer, o clica al mapa" autocomplete="off"></div></div>
+    <div class="field"><span class="dot">A</span><div><label for="from">Des de</label><input type="text" id="from" list="streets" placeholder="Carrer i número, o clica al mapa" autocomplete="off" aria-describedby="addr-msg"></div></div>
+    <div class="field"><span class="dot">B</span><div><label for="to">Fins a</label><input type="text" id="to" list="streets" placeholder="Carrer i número, o clica al mapa" autocomplete="off" aria-describedby="addr-msg"></div></div>
+    <p id="addr-msg" role="status"></p>
     <div class="row"><button type="button" class="ghost" id="swap">Intercanvia A i B</button></div>
     <datalist id="streets"></datalist>
   </section>
@@ -190,7 +193,7 @@ const MODES = {
 };
 const hour = new Date().getHours();
 const st = {mode: 'fresca', period: hour >= 7 && hour < 21 ? 'D' : hour >= 21 && hour < 23 ? 'E' : 'N', w: {fresca: 60, soroll: 60},
-  a: null, b: null, next: 'a', layers: {color: true, fonts: true, refugis: true, lavabos: true, jardins: true}, routes: null, stops: null};
+  a: null, b: null, label: {a: null, b: null}, next: 'a', layers: {color: true, fonts: true, refugis: true, lavabos: true, jardins: true}, routes: null, stops: null};
 const view = {cx: 0, cy: 0, s: 0.05};
 let NZ, HASZ = false;
 let D, NX, NY, SX, SY, EA, EB, EL, ES, EN, NDB = {}, NSRC = {}, BAD, AS, AE, buckets = [], W = 0, H = 0, dpr = 1, pal = {}, queued = false, bbox;
@@ -266,7 +269,7 @@ function init(data) {
   const mt = D.meta;
   $('#how-shade').textContent = `Ombra: es calcula amb ${mt.trees.toLocaleString('ca')} arbres de carrer, parcs i zones verdes. Cada arbre a menys de ${mt.maxPerp} m de l'eix del carrer cobreix el tros que queda sota la copa, amb un radi segons la seva categoria de mida (de ${mt.crown.PRIMERA} m a ${mt.crown.EXEMPLAR} m; les palmeres compten menys). La ruta fresca fa pagar més cada metre al sol, tant com indiqui el control.`;
   $('#how-noise').textContent = mt.noise ? `Soroll: ve del mapa estratègic de soroll de ${mt.noise.year}, un model del nivell sonor cada 2 m de dia (7–21 h), al vespre (21–23 h) i de nit (23–7 h). Per a cada tram fem la mitjana energètica al llarg del carrer, sense les cruïlles, i en guardem la font principal: trànsit, tren, indústria o oci i lleure. Cada dB per sobre de 50 penalitza, fins al màxim a 75 dB. El mapa és de ${mt.noise.year} i no recull els canvis posteriors${+mt.noise.year < 2023 ? ", com els eixos verds de l'Eixample inaugurats el 2023" : ''}.` : '';
-  $('#src').innerHTML = `Dades d'Open Data BCN, preparades el ${esc(mt.generated)}: ` + Object.entries({graf: 'graf de carrers', arbrat_viari: 'arbrat viari', arbrat_parcs: 'arbrat de parcs', arbrat_zona: 'arbrat de zona', soroll: 'mapa de soroll', fonts: 'fonts', refugis: 'refugis climàtics', lavabos: 'lavabos', jardins: "jardins d'interior d'illa", meteo: 'previsió SMC'}).filter(([k]) => mt.sources[k]).map(([k, l]) => `<a href="${esc(mt.sources[k])}" target="_blank" rel="noopener">${l}</a>`).join(', ') + '.';
+  $('#src').innerHTML = `Dades d'Open Data BCN, preparades el ${esc(mt.generated)}: ` + Object.entries({graf: 'graf de carrers', arbrat_viari: 'arbrat viari', arbrat_parcs: 'arbrat de parcs', arbrat_zona: 'arbrat de zona', soroll: 'mapa de soroll', fonts: 'fonts', refugis: 'refugis climàtics', lavabos: 'lavabos', jardins: "jardins d'interior d'illa", adreces: "adreces d'edificis", meteo: 'previsió SMC'}).filter(([k]) => mt.sources[k]).map(([k, l]) => `<a href="${esc(mt.sources[k])}" target="_blank" rel="noopener">${l}</a>`).join(', ') + '.';
   $('#how-elev').textContent = HASZ ? "Pujada i baixada: l'altitud de cada cruïlla ve del model del terreny de 5 m de l'ICGC. Sumem els desnivells del recorregut en el sentit de la marxa, sense comptar les oscil·lacions de menys d'1 m. La rampa màxima és el pendent més fort d'un tram de 15 m o més entre dues cruïlles: dins d'un tram hi pot haver trossos més drets, i les escales compten com a pendent." : '';
   if (HASZ && mt.sources.elevacio) $('#src').insertAdjacentHTML('beforeend', ` Altituds: <a href="${esc(mt.sources.elevacio)}" target="_blank" rel="noopener">model d'elevacions del terreny de l'ICGC</a> (CC BY 4.0).`);
   renderWx();
@@ -519,13 +522,82 @@ function nodeName(i) {
   return '';
 }
 function syncInputs() {
-  $('#from').value = st.a == null ? '' : nodeName(st.a);
-  $('#to').value = st.b == null ? '' : nodeName(st.b);
+  $('#from').value = st.a == null ? '' : st.label.a || nodeName(st.a);
+  $('#to').value = st.b == null ? '' : st.label.b || nodeName(st.b);
 }
 
-function nodeForStreet(name) {
-  const idx = D.names.indexOf(name);
-  if (idx < 0) return null;
+/* ---------- street and address search ---------- */
+// "Mallorca 401", "c/ de Mallorca, 401", "Av. Diagonal 640 bis": street words are compared
+// without accents, street type or particles, so "mallorca" finds "Carrer Mallorca".
+const VIA = {carrer: 'carrer', c: 'carrer', cl: 'carrer', calle: 'carrer', avinguda: 'avinguda', av: 'avinguda', avda: 'avinguda', avgda: 'avinguda', avenida: 'avinguda',
+  passeig: 'passeig', pg: 'passeig', paseo: 'passeig', placa: 'placa', pl: 'placa', plaza: 'placa', pza: 'placa', placeta: 'placeta', passatge: 'passatge', ptge: 'passatge', pasaje: 'passatge',
+  rambla: 'rambla', rbla: 'rambla', ronda: 'ronda', rda: 'ronda', travessera: 'travessera', trav: 'travessera', via: 'via', cami: 'cami', carretera: 'carretera', ctra: 'carretera',
+  baixada: 'baixada', torrent: 'torrent', riera: 'riera', costa: 'costa', pujada: 'pujada', jardins: 'jardins', moll: 'moll', parc: 'parc', escales: 'escales', espigo: 'espigo'};
+const PARTICLES = new Set(['de', 'del', 'dels', 'd', 'la', 'les', 'l', 'el', 'els', 'i', 'y', 'en', 'na', 'sa', 'ses']);
+function placeKey(text) {
+  const t = text.toLowerCase().replace(/l[·.•]l/g, 'll').normalize('NFD').replace(/[̀-ͯ]/g, '');
+  let w = t.replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+  while (w.length > 1 && PARTICLES.has(w[0])) w.shift();
+  const full = w.filter(x => !PARTICLES.has(x)).join(' ');
+  let type = '';
+  if (w[0] === 'gran' && w[1] === 'via') { type = 'gran via'; w = w.slice(2); }
+  else if (VIA[w[0]]) { type = VIA[w[0]]; if (w.length > 1) w = w.slice(1); }
+  const key = w.filter(x => !PARTICLES.has(x)).join(' ');
+  return {type, key: key || type, full};
+}
+function splitNumber(text) {
+  const m = text.match(/^(.*?\D)[\s,]+(?:n(?:[uú]m|o|º|°)?\.?\s*)?(\d{1,4})\s*(?:-\s*\d{1,4})?\s*(?:bis|[a-z])?\.?$/i);
+  const street = m && m[1].replace(/[\s,]+$/, '').trim();
+  return street ? {street, num: +m[2]} : {street: text, num: null};
+}
+function matchScore(q, k) {
+  if (k.full === q.full) return q.type ? 150 : 100;
+  if (k.key === q.full) return 110;                       // "Riera de Sant Miquel" for "Carrer Riera de Sant Miquel"
+  let v;
+  if (k.key === q.key) v = 100;
+  else if (q.key.length >= 3 && ` ${k.key} `.includes(` ${q.key} `)) v = 60;
+  else if (q.key.length >= 4 && k.key.startsWith(q.key)) v = 40;
+  else if (q.type && q.key === q.type && k.type === q.type) return 30;  // only a type: "Gran Via 585"
+  else return -1;
+  if (q.type && q.key !== q.type) v += k.type === q.type ? 30 : -20;
+  return v;
+}
+// Best candidate for the typed text: {c, score}, ties broken by extra(c).
+function bestStreet(text, list, extra) {
+  const q = placeKey(text);
+  let c = null, score = -1, tie = -1;
+  for (const cand of list) {
+    let v = -1;
+    for (const k of cand.keys) v = Math.max(v, matchScore(q, k));
+    if (v < 0 || v < score) continue;
+    const t = extra ? extra(cand) : 0;
+    if (v > score || t > tie) { c = cand; score = v; tie = t; }
+  }
+  return c && {c, score};
+}
+
+let GRAPH_STREETS = null, ADDR = null, addrLoading = null;
+function graphStreets() {
+  if (!GRAPH_STREETS) {
+    const edges = new Int32Array(D.names.length);
+    for (let e = 0; e < EN.length; e++) edges[EN[e]]++;
+    GRAPH_STREETS = D.names.map((name, idx) => ({name, idx, edges: edges[idx], keys: [placeKey(name)]})).filter(c => c.name && c.edges);
+  }
+  return GRAPH_STREETS;
+}
+function loadAddresses() {
+  addrLoading ||= fetch('adreces.json').then(r => r.ok ? r.json() : null).then(j => {
+    // node numbers in adreces.json are only valid with the data.json built in the same run
+    if (!j || j.generated !== D.meta.generated || j.nodes !== NX.length) return null;
+    ADDR = j.streets.map(([name, alt, count, runs]) => ({name, count, runs, keys: [placeKey(name), ...(alt ? [placeKey(alt)] : [])]}));
+    const names = new Set([...D.names.filter(Boolean), ...ADDR.map(c => c.name)]);
+    $('#streets').innerHTML = [...names].sort((a, b) => a.localeCompare(b, 'ca')).map(n => `<option value="${esc(n)}">`).join('');
+    return ADDR;
+  }).catch(() => null);
+  return addrLoading;
+}
+
+function nodeForStreet(idx) {
   let sx = 0, sy = 0, c = 0;
   const ends = [];
   for (let e = 0; e < EN.length; e++) if (EN[e] === idx) { for (const v of [EA[e], EB[e]]) { sx += NX[v]; sy += NY[v]; c++; ends.push(v); } }
@@ -534,6 +606,37 @@ function nodeForStreet(name) {
   let best = ends[0], bd = Infinity;
   for (const v of ends) { const d = (NX[v] - sx) ** 2 + (NY[v] - sy) ** 2; if (d < bd) { bd = d; best = v; } }
   return best;
+}
+// The house number's run on the same side of the street, else the closest one.
+function numberOn(street, n) {
+  const R = street.runs;
+  let best = null, bc = Infinity;
+  for (let i = 0; i < R.length; i += 3) {
+    const a = R[i], b = R[i + 1], side = a % 2 === n % 2;
+    const d = n < a ? a - n : n > b ? n - b : 0;
+    const cost = 2 * d + (side ? 0 : 21); // the same side of the street, unless it is 10+ numbers away
+    if (cost < bc) { bc = cost; best = {node: R[i + 2], exact: !cost, near: n < a ? a : n > b ? b : side ? n : a}; }
+  }
+  return best;
+}
+async function findPlace(text) {
+  const {street, num} = splitNumber(text);
+  const addr = await loadAddresses();
+  if (num != null && addr) {
+    const m = bestStreet(street, addr, c => (numberOn(c, num).exact ? 1e6 : 0) + c.count);
+    if (m) {
+      const hit = numberOn(m.c, num);
+      return {node: hit.node, label: `${m.c.name}, ${hit.near}`,
+        msg: hit.exact ? '' : `No trobo el número ${num} de ${m.c.name}: et porto al ${hit.near}.`};
+    }
+  }
+  const name = num != null ? street : text;
+  const g = bestStreet(name, graphStreets(), c => c.edges);
+  const a = addr && bestStreet(name, addr, c => c.count);
+  const why = num == null ? '' : addr ? `No trobo el número ${num}: et porto al mig del carrer.` : 'Les adreces no s\'han pogut carregar: et porto al mig del carrer.';
+  if (g && !(a && a.score > g.score)) return {node: nodeForStreet(g.c.idx), label: g.c.name, msg: why};
+  if (a) { const mid = (a.c.runs.length / 3) >> 1; return {node: a.c.runs[3 * mid + 2], label: a.c.name, msg: why}; }
+  return null;
 }
 
 /* ---------- map ---------- */
@@ -667,8 +770,9 @@ function pick(px, py) {
   const wx = (px - W / 2) / view.s + view.cx, wy = view.cy - (py - H / 2) / view.s;
   let best = 0, bd = Infinity;
   for (let i = 0; i < NX.length; i++) { const d = (NX[i] - wx) ** 2 + (NY[i] - wy) ** 2; if (d < bd) { bd = d; best = i; } }
-  if (st.next === 'a') { st.a = best; st.b = null; st.next = 'b'; }
-  else { st.b = best; st.next = 'a'; }
+  if (st.next === 'a') { st.a = best; st.b = null; st.label = {a: null, b: null}; st.next = 'b'; }
+  else { st.b = best; st.label.b = null; st.next = 'a'; }
+  $('#addr-msg').textContent = '';
   syncInputs(); compute();
 }
 
@@ -720,20 +824,24 @@ $('#period').addEventListener('click', e => {
   renderMode(); applyProfile(); compute();
 });
 $('#w').addEventListener('input', e => { st.w[st.mode] = +e.target.value; compute(); });
-$('#swap').addEventListener('click', () => { [st.a, st.b] = [st.b, st.a]; syncInputs(); compute(); });
+$('#swap').addEventListener('click', () => { [st.a, st.b] = [st.b, st.a]; [st.label.a, st.label.b] = [st.label.b, st.label.a]; syncInputs(); compute(); });
 $('#presets').addEventListener('click', e => {
   const b = e.target.closest('button[data-i]');
   if (!b) return;
   const p = D.presets[+b.dataset.i];
-  st.a = p.a; st.b = p.b; st.next = 'a';
+  st.a = p.a; st.b = p.b; st.next = 'a'; st.label = {a: null, b: null}; $('#addr-msg').textContent = '';
   syncInputs(); compute(); fitRoute();
 });
 for (const [id, which] of [['#from', 'a'], ['#to', 'b']]) {
-  $(id).addEventListener('change', e => {
-    const n = nodeForStreet(e.target.value.trim());
-    if (n == null) { syncInputs(); return; }
-    st[which] = n; st.next = st.a != null && st.b == null ? 'b' : 'a';
-    compute(); fitRoute();
+  $(id).addEventListener('change', async e => {
+    const text = e.target.value.trim();
+    if (!text) return;
+    const hit = await findPlace(text);
+    if (e.target.value.trim() !== text) return; // typed again meanwhile
+    if (!hit) { $('#addr-msg').textContent = `No trobo «${text}». Prova amb el carrer i el número, per exemple «Mallorca 401».`; return; }
+    $('#addr-msg').textContent = hit.msg;
+    st[which] = hit.node; st.label[which] = hit.label; st.next = st.a != null && st.b == null ? 'b' : 'a';
+    syncInputs(); compute(); fitRoute();
   });
 }
 for (const k of Object.keys(st.layers)) {
@@ -741,7 +849,7 @@ for (const k of Object.keys(st.layers)) {
 }
 
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({v: D.meta.generated, a: st.a, b: st.b, w: st.w, mode: st.mode, layers: st.layers})); } catch (_) {}
+  try { localStorage.setItem(KEY, JSON.stringify({v: D.meta.generated, a: st.a, b: st.b, label: st.label, w: st.w, mode: st.mode, layers: st.layers})); } catch (_) {}
 }
 function restore() {
   try {
@@ -754,6 +862,7 @@ function restore() {
     if (shade === false) st.layers.color = false;
     if (o.v !== D.meta.generated) return false;
     st.a = o.a; st.b = o.b;
+    if (o.label && typeof o.label === 'object') st.label = {a: typeof o.label.a === 'string' ? o.label.a : null, b: typeof o.label.b === 'string' ? o.label.b : null};
     return st.a != null && st.b != null;
   } catch (_) { return false; }
 }
@@ -774,6 +883,7 @@ load().then(data => {
   if (MODES[h]) st.mode = h;
   for (const k of Object.keys(st.layers)) $('#l-' + k).checked = st.layers[k];
   renderMode(); applyProfile(); syncInputs(); compute(); fitRoute();
+  setTimeout(loadAddresses, 500);
 }).catch(err => { $('#load').textContent = 'No s\'han pogut carregar les dades (' + err.message + ').'; });
 }
 </script>

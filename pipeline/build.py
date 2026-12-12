@@ -29,6 +29,10 @@ LZW decoder.
 Elevation: the ICGC 5x5 m terrain model (MET5), requested from the ICGC WCS as
 ArcGrid tiles, sampled (bilinear) at every graph node. The web app adds up the
 climbs and descents along each route.
+
+Addresses: the city's list of building entrances (street code + house numbers +
+door coordinates) becomes web/adreces.json, which maps each house number to the
+nearest graph node so the page can route from "Mallorca 401".
 """
 
 import csv
@@ -42,12 +46,13 @@ import sqlite3
 import struct
 import sys
 import time
+import unicodedata
 import zlib
 from array import array
 import urllib.parse
 import urllib.request
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 
@@ -57,6 +62,7 @@ RAW = ROOT / "data" / "raw"
 # (the street graph is served by CartoBCN, which answers 403 to GitHub Actions).
 STATIC = ROOT / "data" / "static"
 OUT = ROOT / "web" / "data.json"
+ADDR_OUT = ROOT / "web" / "adreces.json"
 API = "https://opendata-ajuntament.barcelona.cat/data/api/3/action/package_show?id="
 UA = {"User-Agent": "ruta-barcelona/0.1"}
 
@@ -79,6 +85,7 @@ SOURCES = {
     "lavabos": ("lavabos-publics", lambda n: n.lower().endswith(".csv")),
     "meteo": ("prediccio-meteorologica-del-barcelones", lambda n: n.lower().endswith(".xml")),
     "jardins": ("np-jardins-interiors-illa", lambda n: n.lower().endswith(".csv")),
+    "adreces": ("taula-segimon", lambda n: n == "llista_adreces_edificis.csv"),
 }
 
 NOISE_DATASET = "rasters-mapa-estrategic-soroll"
@@ -591,6 +598,111 @@ def fill_missing_heights(elev, edges):
     return {n: (0.0 if z is None else z) for n, z in elev.items()}
 
 
+def street_names_by_code(path):
+    """(type, full name) of each street in the 2019 graph, keyed by the city street code."""
+    z = zipfile.ZipFile(path)
+    trams = next(n for n in z.namelist() if "Trams" in n)
+    seen = defaultdict(Counter)
+    for r in csv.DictReader(io.StringIO(z.read(trams).decode("latin1")), delimiter=";"):
+        for side in "DE":
+            code, name = r[f"CVia_{side}"].strip().lstrip("0"), fix_text(r[f"NVia_{side}"])
+            if code and name:
+                seen[code][(fix_text(r[f"TVia_{side}"]), name)] += 1
+    return {code: c.most_common(1)[0][0] for code, c in seen.items()}
+
+
+def plain(s):
+    s = unicodedata.normalize("NFD", s.lower())
+    return re.sub(r"[^a-z0-9]+", " ", "".join(ch for ch in s if not unicodedata.combining(ch))).strip()
+
+
+def load_addresses(path, nodes, ids, names_by_code):
+    """Street -> runs of house numbers that share the nearest graph node.
+
+    Returns [[name, alt_name, count, [from, to, node, from, to, node, ...]], ...], where
+    node is the index in ids and each run holds numbers of one parity (one side of the street).
+    """
+    cell = 100.0
+    grid = defaultdict(list)
+    for i, n in enumerate(ids):
+        x, y = nodes[n]
+        grid[(int(x // cell), int(y // cell))].append(i)
+
+    def nearest(x, y):
+        cx, cy = int(x // cell), int(y // cell)
+        best, bd = -1, float("inf")
+        for r in range(0, 11):
+            for gx in range(cx - r, cx + r + 1):
+                for gy in range(cy - r, cy + r + 1):
+                    if max(abs(gx - cx), abs(gy - cy)) != r:
+                        continue
+                    for i in grid.get((gx, gy), ()):
+                        nx, ny = nodes[ids[i]]
+                        d = (nx - x) ** 2 + (ny - y) ** 2
+                        if d < bd:
+                            best, bd = i, d
+            if best >= 0 and bd <= (r * cell) ** 2:
+                break
+        return best
+
+    streets = {}
+    skipped = 0
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f):
+            code = r["codi_carrer"].strip().lstrip("0")
+            try:
+                a = int(r["numpost_i"])
+                b = int(r["numpost_f"] or a)
+                x, y = float(r["x_etrs89"]), float(r["y_etrs89"])
+            except (TypeError, ValueError):
+                skipped += 1
+                continue
+            # tipusnum 1/2 = odd/even house numbers, 3 = building groups; 4-6 are ring-road points and
+            # internal codes, and numbers from 9000 up are placeholders
+            if not code or a <= 0 or a >= 9000 or r["tipusnum"].strip() not in ("1", "2", "3"):
+                skipped += 1
+                continue
+            node = nearest(x, y)
+            if node < 0:
+                skipped += 1
+                continue
+            short = fix_text(r["nom_carrer"])
+            kind, old = names_by_code.get(code, ("", ""))
+            alt = ""
+            if not old:
+                name = short  # street not in the 2019 graph: no type known
+            elif not short or (plain(old).endswith(plain(short)) and "?" not in old):
+                name = old
+            else:
+                # renamed since 2019 (or the graph lost an accent): current name, graph's street type
+                name = f"{kind} {short}" if kind and old.startswith(kind + " ") else short
+                alt = old
+            st = streets.setdefault(name, {"alt": set(), "entries": []})
+            if alt:
+                st["alt"].add(alt)
+            st["entries"].append((min(a, b), max(a, b), node))
+
+    out, n_addr, n_runs = [], 0, 0
+    for name in sorted(streets):
+        st = streets[name]
+        runs = []
+        for parity in (1, 0):
+            cur = None
+            for a, b, node in sorted(e for e in st["entries"] if e[0] % 2 == parity):
+                if cur and cur[2] == node:
+                    cur[1] = max(cur[1], b)
+                else:
+                    cur = [a, b, node]
+                    runs.append(cur)
+        runs.sort()
+        n_addr += len(st["entries"])
+        n_runs += len(runs)
+        out.append([name, sorted(st["alt"])[0] if st["alt"] else "", len(st["entries"]),
+                    [v for run in runs for v in run]])
+    print(f"addresses: {n_addr} entrances on {len(out)} streets -> {n_runs} runs ({skipped} skipped)")
+    return out
+
+
 def load_forecast(path):
     xml = path.read_text(encoding="utf-8", errors="replace")
     created = re.search(r'datacreacio="([^"]+)"', xml)
@@ -652,6 +764,11 @@ def main():
     print(f"elevation: {len(elev)} nodes in {time.time() - t0:.0f}s ({missing} filled from neighbours); "
           f"{min(elev.values()):.0f}-{max(elev.values()):.0f} m")
 
+    t0 = time.time()
+    addresses = load_addresses(files["adreces"], nodes, sorted(keep),
+                               street_names_by_code(files["graf"]))
+    print(f"  addresses mapped in {time.time() - t0:.0f}s")
+
     fonts = load_points(files["fonts"], ["X_ETRS89"], ["Y_ETRS89"], ["NOM"])
     refugis = load_points(files["refugis"], ["geo_epgs_25831_x"], ["geo_epgs_25831_y"],
                           ["institution_name", "name"])
@@ -712,6 +829,11 @@ def main():
     }
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"wrote {OUT} ({OUT.stat().st_size / 1024:.0f} KB)")
+    # Node indices in adreces.json only make sense with this data.json: the page checks the stamp.
+    ADDR_OUT.write_text(json.dumps({"generated": data["meta"]["generated"], "nodes": len(ids),
+                                    "streets": addresses}, ensure_ascii=False, separators=(",", ":")),
+                        encoding="utf-8")
+    print(f"wrote {ADDR_OUT} ({ADDR_OUT.stat().st_size / 1024:.0f} KB)")
 
 
 if __name__ == "__main__":
