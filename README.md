@@ -5,6 +5,8 @@ Planificador de rutes a peu per Barcelona amb dos modes:
 - **Fresca:** prioritza els carrers amb ombra d'arbres.
 - **Sense soroll:** prioritza els carrers tranquils de dia, al vespre o de nit.
 
+Per a cada ruta indica també la pujada i la baixada totals, la rampa més forta i un perfil d'altitud, per comparar si la ruta recomanada puja més o menys que la més curta.
+
 Tries origen i destí clicant el mapa o escrivint un carrer, i la pàgina compara la ruta més curta amb la recomanada. També mostra les fonts, els refugis climàtics, els lavabos i els jardins d'interior d'illa que trobaràs pel camí.
 
 ## Com funciona
@@ -29,7 +31,7 @@ python3 -I pipeline/build.py
 ```
 
 - Les descàrregues es guarden a `data/raw/`, que no es puja al repositori.
-- La primera vegada baixa uns 1.000 MB. Gairebé tot són els 15 mapes de soroll, que no canvien.
+- La primera vegada baixa uns 1.250 MB. Gairebé tot són els 15 mapes de soroll i les 16 peces del model del terreny, que no canvien.
 - Per tornar a baixar algunes fonts: `--refresh=meteo,fonts`.
 - Per tornar-les a baixar totes: `--refresh`.
 - El graf de carrers el serveix CartoBCN, que no sempre respon. Per això n'hi ha una còpia a `data/static/`, que el pipeline fa servir si la descàrrega falla.
@@ -53,7 +55,9 @@ Cal activar-ho una vegada a **Settings → Pages → Build and deployment → So
 
 ## Dades
 
-Totes venen d'[Open Data BCN](https://opendata-ajuntament.barcelona.cat/), de l'Ajuntament de Barcelona, amb llicència [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ca):
+Les altituds venen del [model d'elevacions del terreny de 5 m de l'ICGC](https://www.icgc.cat/en/Geoinformation-and-Maps/Data-and-products/Elevations/Territorial-elevations/Elevation-models) (Institut Cartogràfic i Geològic de Catalunya, CC BY 4.0), que el pipeline demana al seu servei WCS.
+
+La resta venen d'[Open Data BCN](https://opendata-ajuntament.barcelona.cat/), de l'Ajuntament de Barcelona, amb llicència [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ca):
 
 - [Graf viari dels carrers](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/mapa-graf-viari-carrers-wms)
 - [Arbrat viari](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/arbrat-viari), [de parcs](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/arbrat-parcs) i [de zona](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/arbrat-zona)
@@ -66,8 +70,9 @@ Totes venen d'[Open Data BCN](https://opendata-ajuntament.barcelona.cat/), de l'
 - **Ombra:** només es compta la dels arbres, segons la mida de cada exemplar. La dels edificis no es té en compte.
 - **Soroll:** ve del mapa de 2022, que no recull els canvis posteriors, com els eixos verds de l'Eixample del 2023.
 - **Carrers:** el graf és del 2019 i els trams són línies rectes entre cruïlles.
+- **Altitud:** només es té en compte la de les cruïlles, així que la rampa màxima és la mitjana de cada tram. Els ponts i passos elevats prenen l'altitud del terreny de sota.
 
 ## Llicència
 
 - **Codi** (`pipeline/`, `web/index.html` i el workflow): [MIT](LICENSE).
-- **Dades** (`web/data.json` i `data/static/`): deriven d'Open Data BCN i mantenen la llicència [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ca) de l'Ajuntament de Barcelona. Si les reutilitzes, cal citar-ne la font.
+- **Dades** (`web/data.json` i `data/static/`): deriven d'Open Data BCN (Ajuntament de Barcelona) i de l'ICGC, i mantenen la seva llicència [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ca). Si les reutilitzes, cal citar-ne les fonts.

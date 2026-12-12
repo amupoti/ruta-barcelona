@@ -25,6 +25,10 @@ energetic mean. The loudest source per period comes from the per-source
 rasters (road traffic, rail, industry, leisure). Rasters are GeoPackage
 gridded coverages of float32 TIFF tiles, read here with sqlite3 and a small
 LZW decoder.
+
+Elevation: the ICGC 5x5 m terrain model (MET5), requested from the ICGC WCS as
+ArcGrid tiles, sampled (bilinear) at every graph node. The web app adds up the
+climbs and descents along each route.
 """
 
 import csv
@@ -90,6 +94,13 @@ NOISE_STEP = 3.0  # m between samples along a segment
 NOISE_OFFSETS = (0.0, 4.0, -4.0, 8.0, -8.0)  # m across the axis
 NOISE_TRIM = 6.0  # m skipped at each end of a segment
 NOISE_DEFAULT = 55.0
+
+# The ICGC WCS picks the 5 m model (met5) from COVERAGE=icc:met plus RESX=5.
+ELEV_WCS = ("https://geoserveis.icgc.cat/icc_mdt/wcs/service?SERVICE=WCS&VERSION=1.0.0&REQUEST=GetCoverage"
+            "&COVERAGE=icc:met&CRS=EPSG:25831&BBOX={x0},{y0},{x1},{y1}&RESX=5&RESY=5&FORMAT=ArcGrid")
+ELEV_TILE = 5000  # m per requested tile: 1000 x 1000 cells, about 18 MB of text
+ELEV_LINK = ("https://www.icgc.cat/en/Geoinformation-and-Maps/Data-and-products/Elevations/"
+             "Territorial-elevations/Elevation-models")
 
 # Example trips (lat, lon) -> snapped to the nearest graph node.
 PRESETS = [
@@ -512,6 +523,74 @@ def noise_per_edge(nodes, edges, paths):
     return vals, matched
 
 
+def read_arcgrid(text):
+    lines = text.split("\n", 6)
+    head = {}
+    for line in lines[:6]:
+        key, _, val = line.strip().partition(" ")
+        head[key.lower()] = float(val)
+    vals = array("f", map(float, lines[6].split()))
+    ncols, nrows = int(head["ncols"]), int(head["nrows"])
+    if len(vals) != ncols * nrows:
+        raise ValueError(f"elevation grid: {len(vals)} values for {ncols}x{nrows}")
+    return {"ncols": ncols, "nrows": nrows, "x0": head["xllcorner"], "y0": head["yllcorner"],
+            "cell": head["cellsize"], "nodata": head.get("nodata_value", -9999.0), "z": vals}
+
+
+def elevation_per_node(nodes, ids, refresh):
+    """Terrain height (m) for each node id, from ICGC MET5 tiles cached in data/raw."""
+    xs, ys = [nodes[n][0] for n in ids], [nodes[n][1] for n in ids]
+    t = ELEV_TILE
+    tx0, tx1 = int(min(xs) // t), int(max(xs) // t)
+    ty0, ty1 = int(min(ys) // t), int(max(ys) // t)
+    grids = {}
+    for tx in range(tx0, tx1 + 1):
+        for ty in range(ty0, ty1 + 1):
+            dest = RAW / f"elevacio__met5_{tx * t}_{ty * t}.asc"
+            if refresh or not dest.exists():
+                print(f"download ICGC MET5 tile {tx * t},{ty * t}")
+                body = fetch(ELEV_WCS.format(x0=tx * t, y0=ty * t, x1=(tx + 1) * t, y1=(ty + 1) * t))
+                if not body.lstrip().upper().startswith(b"NCOLS"):
+                    raise SystemExit(f"ICGC WCS did not return a grid: {body[:200]!r}")
+                dest.write_bytes(body)
+            grids[(tx, ty)] = read_arcgrid(dest.read_text(encoding="ascii"))
+
+    def height(x, y):
+        g = grids[(int(x // t), int(y // t))]
+        nc, nr, c = g["ncols"], g["nrows"], g["cell"]
+        # cell centres: column i at x0 + (i + 0.5) c, row j (top first) at y0 + (nr - j - 0.5) c
+        fx = (x - g["x0"]) / c - 0.5
+        fy = (g["y0"] + nr * c - y) / c - 0.5
+        i0, j0 = max(0, min(nc - 2, int(math.floor(fx)))), max(0, min(nr - 2, int(math.floor(fy))))
+        ax, ay = min(1.0, max(0.0, fx - i0)), min(1.0, max(0.0, fy - j0))
+        z, nd = g["z"], g["nodata"]
+        corners = [(z[j * nc + i], (1 - ax if i == i0 else ax) * (1 - ay if j == j0 else ay))
+                   for j in (j0, j0 + 1) for i in (i0, i0 + 1)]
+        good = [(v, w) for v, w in corners if v != nd and v > -1000]
+        wsum = sum(w for _, w in good)
+        if not good or wsum <= 0:
+            return None
+        return sum(v * w for v, w in good) / wsum
+
+    return {n: height(*nodes[n]) for n in ids}
+
+
+def fill_missing_heights(elev, edges):
+    nbrs = defaultdict(list)
+    for a, b, *_ in edges:
+        nbrs[a].append(b)
+        nbrs[b].append(a)
+    for _ in range(10):
+        missing = [n for n, z in elev.items() if z is None]
+        if not missing:
+            break
+        for n in missing:
+            known = [elev[m] for m in nbrs[n] if elev.get(m) is not None]
+            if known:
+                elev[n] = sum(known) / len(known)
+    return {n: (0.0 if z is None else z) for n, z in elev.items()}
+
+
 def load_forecast(path):
     xml = path.read_text(encoding="utf-8", errors="replace")
     created = re.search(r'datacreacio="([^"]+)"', xml)
@@ -527,7 +606,7 @@ def load_forecast(path):
 
 def parse_refresh(argv):
     """Source keys to download again: --refresh (all) or --refresh=key1,key2."""
-    valid = set(SOURCES) | {"soroll"}
+    valid = set(SOURCES) | {"soroll", "elevacio"}
     keys = set()
     for arg in argv:
         if arg == "--refresh":
@@ -564,6 +643,14 @@ def main():
     noise, matched = noise_per_edge(nodes, edges, noise_paths)
     print(f"noise {noise_year}: {len(noise_paths)} rasters sampled in {time.time() - t0:.0f}s; "
           f"matched {matched}/{len(edges)} segments, rest filled from neighbours")
+
+    t0 = time.time()
+    elev = elevation_per_node(nodes, sorted(keep), "elevacio" in refresh)
+    missing = sum(z is None for z in elev.values())
+    elev = fill_missing_heights(elev, edges)
+    links["elevacio"] = ELEV_LINK
+    print(f"elevation: {len(elev)} nodes in {time.time() - t0:.0f}s ({missing} filled from neighbours); "
+          f"{min(elev.values()):.0f}-{max(elev.values()):.0f} m")
 
     fonts = load_points(files["fonts"], ["X_ETRS89"], ["Y_ETRS89"], ["NOM"])
     refugis = load_points(files["refugis"], ["geo_epgs_25831_x"], ["geo_epgs_25831_y"],
@@ -609,10 +696,12 @@ def main():
             # "live": the page reads the current forecast from there when it can
             "forecast": {**load_forecast(files["meteo"]), "live": RESOURCE_URLS.get("meteo")},
             "edgeStride": 8,
+            "elevation": {"source": "ICGC MET5 (5 m)", "unit": "dm"},
             "noise": {"year": noise_year, "model": "raster", "periods": NOISE_PERIODS,
                       "sources": NOISE_SOURCES, "matched": matched},
         },
         "nodes": flat_nodes,
+        "elev": [round(elev[n] * 10) for n in ids],  # decimetres, same order as nodes
         "edges": flat_edges,
         "names": names,
         "fonts": rel(fonts),

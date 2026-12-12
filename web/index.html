@@ -55,6 +55,18 @@ input[type=range]{width:100%;height:44px;accent-color:#7fd8a2;margin:0}
 .bar i{display:block;height:100%}
 .bar .sh{background:#45c078}.bar .q{background:#7cc3dd}.bar .m{background:#e6b84a}.bar .l{background:#ff6b6b}
 small{font-size:13px;color:var(--soft)}
+.rt .el{display:block;margin-top:2px;font-variant-numeric:tabular-nums}
+.prof{padding:12px 0 4px;border-top:1px solid rgba(255,255,255,.16);font-size:13px}
+.prof .ph{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:15px}
+.prof .pg{display:grid;grid-template-columns:auto 1fr;column-gap:6px;row-gap:2px;margin-top:6px;align-items:stretch}
+.prof .py{display:flex;flex-direction:column;justify-content:space-between;color:var(--soft);font-variant-numeric:tabular-nums;text-align:right}
+.prof svg{width:100%;height:72px;display:block;border-left:1px solid rgba(255,255,255,.3);border-bottom:1px solid rgba(255,255,255,.3)}
+.prof path{fill:none;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.prof path.b{stroke:#8ea6ff;stroke-width:2.5}.prof path.s{stroke:var(--pink);stroke-width:1.5;stroke-dasharray:5 4}
+.prof path.f{fill:rgba(142,166,255,.18);stroke:none}
+.prof .px{display:flex;justify-content:space-between;color:var(--soft);font-variant-numeric:tabular-nums}
+.prof .cmp{display:block;margin-top:6px;color:var(--soft)}
+.prof .cmp em{font-style:normal;font-weight:600;color:#7fd8a2}
 .sum{font-size:17px;font-weight:600;line-height:1.35}
 .sum em{font-style:normal;color:#7fd8a2}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:15px}
@@ -145,6 +157,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
     <summary>Com es calcula</summary>
     <p id="how-shade"></p>
     <p id="how-noise"></p>
+    <p id="how-elev"></p>
     <p>El graf de carrers és de 2019 i no inclou els camins interiors dels parcs. L'ombra dels edificis no es compta: els carrers estrets del Gòtic surten com a assolellats tot i que sovint no ho són.</p>
     <p id="src"></p>
   </details>
@@ -179,6 +192,7 @@ const hour = new Date().getHours();
 const st = {mode: 'fresca', period: hour >= 7 && hour < 21 ? 'D' : hour >= 21 && hour < 23 ? 'E' : 'N', w: {fresca: 60, soroll: 60},
   a: null, b: null, next: 'a', layers: {color: true, fonts: true, refugis: true, lavabos: true, jardins: true}, routes: null, stops: null};
 const view = {cx: 0, cy: 0, s: 0.05};
+let NZ, HASZ = false;
 let D, NX, NY, SX, SY, EA, EB, EL, ES, EN, NDB = {}, NSRC = {}, BAD, AS, AE, buckets = [], W = 0, H = 0, dpr = 1, pal = {}, queued = false, bbox;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -228,6 +242,9 @@ function init(data) {
   const K = D.meta.edgeStride || 5, n = D.nodes.length / 2, m = D.edges.length / K;
   NX = new Float64Array(n); NY = new Float64Array(n); SX = new Float32Array(n); SY = new Float32Array(n);
   for (let i = 0; i < n; i++) { NX[i] = D.nodes[2 * i]; NY[i] = D.nodes[2 * i + 1]; }
+  HASZ = Array.isArray(D.elev) && D.elev.length === n;
+  NZ = new Float32Array(n);
+  if (HASZ) for (let i = 0; i < n; i++) NZ[i] = D.elev[i] / 10;
   EA = new Int32Array(m); EB = new Int32Array(m); EL = new Float32Array(m); ES = new Uint8Array(m); EN = new Int32Array(m); BAD = new Float32Array(m);
   for (const p of 'DEN') { NDB[p] = new Uint8Array(m); NSRC[p] = new Uint8Array(m); }
   for (let e = 0; e < m; e++) {
@@ -250,6 +267,8 @@ function init(data) {
   $('#how-shade').textContent = `Ombra: es calcula amb ${mt.trees.toLocaleString('ca')} arbres de carrer, parcs i zones verdes. Cada arbre a menys de ${mt.maxPerp} m de l'eix del carrer cobreix el tros que queda sota la copa, amb un radi segons la seva categoria de mida (de ${mt.crown.PRIMERA} m a ${mt.crown.EXEMPLAR} m; les palmeres compten menys). La ruta fresca fa pagar més cada metre al sol, tant com indiqui el control.`;
   $('#how-noise').textContent = mt.noise ? `Soroll: ve del mapa estratègic de soroll de ${mt.noise.year}, un model del nivell sonor cada 2 m de dia (7–21 h), al vespre (21–23 h) i de nit (23–7 h). Per a cada tram fem la mitjana energètica al llarg del carrer, sense les cruïlles, i en guardem la font principal: trànsit, tren, indústria o oci i lleure. Cada dB per sobre de 50 penalitza, fins al màxim a 75 dB. El mapa és de ${mt.noise.year} i no recull els canvis posteriors${+mt.noise.year < 2023 ? ", com els eixos verds de l'Eixample inaugurats el 2023" : ''}.` : '';
   $('#src').innerHTML = `Dades d'Open Data BCN, preparades el ${esc(mt.generated)}: ` + Object.entries({graf: 'graf de carrers', arbrat_viari: 'arbrat viari', arbrat_parcs: 'arbrat de parcs', arbrat_zona: 'arbrat de zona', soroll: 'mapa de soroll', fonts: 'fonts', refugis: 'refugis climàtics', lavabos: 'lavabos', jardins: "jardins d'interior d'illa", meteo: 'previsió SMC'}).filter(([k]) => mt.sources[k]).map(([k, l]) => `<a href="${esc(mt.sources[k])}" target="_blank" rel="noopener">${l}</a>`).join(', ') + '.';
+  $('#how-elev').textContent = HASZ ? "Pujada i baixada: l'altitud de cada cruïlla ve del model del terreny de 5 m de l'ICGC. Sumem els desnivells del recorregut en el sentit de la marxa, sense comptar les oscil·lacions de menys d'1 m. La rampa màxima és el pendent més fort d'un tram de 15 m o més entre dues cruïlles: dins d'un tram hi pot haver trossos més drets, i les escales compten com a pendent." : '';
+  if (HASZ && mt.sources.elevacio) $('#src').insertAdjacentHTML('beforeend', ` Altituds: <a href="${esc(mt.sources.elevacio)}" target="_blank" rel="noopener">model d'elevacions del terreny de l'ICGC</a> (CC BY 4.0).`);
   renderWx();
   liveForecast();
 }
@@ -329,8 +348,28 @@ function stats(r) {
     L += l; S += l * ES[e] / 100; E += l * 10 ** (db / 10);
     if (db < 55) q += l; else if (db < 65) md += l; else ld += l;
   }
-  return Object.assign(r, {len: L, shade: L ? S / L : 1, sun: L - S, db: L ? 10 * Math.log10(E / L) : 0, quiet: q, moderate: md, loud: ld});
+  return Object.assign(r, {len: L, shade: L ? S / L : 1, sun: L - S, db: L ? 10 * Math.log10(E / L) : 0, quiet: q, moderate: md, loud: ld}, climbs(r));
 }
+
+// Total climb and descent in walking order. Changes under STEP metres are
+// ignored (hysteresis) so the terrain model's small wobbles do not add up.
+function climbs(r) {
+  const STEP = 1, ns = r.nodes;
+  let up = 0, down = 0, ref = NZ[ns[0]], acc = 0, maxSlope = 0;
+  const prof = [[0, NZ[ns[0]]]];
+  for (let j = 0; j < r.edges.length; j++) {
+    const e = r.edges[j], z = NZ[ns[j + 1]], dz = z - NZ[ns[j]];
+    if (z - ref >= STEP) { up += z - ref; ref = z; } else if (ref - z >= STEP) { down += ref - z; ref = z; }
+    if (EL[e] >= 15) maxSlope = Math.max(maxSlope, dz / EL[e]);
+    acc += EL[e];
+    prof.push([acc, z]);
+  }
+  const last = NZ[ns[ns.length - 1]];
+  if (last > ref) up += last - ref; else down += ref - last;
+  return {up, down, maxSlope, prof};
+}
+
+const climbLabel = up => up < 10 ? 'gairebé pla' : up < 30 ? 'pujada suau' : up < 60 ? 'força pujada' : 'molta pujada';
 
 function segDist(px, py, ax, ay, bx, by) {
   const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
@@ -386,7 +425,9 @@ function rowHTML(title, cls, r) {
     bar = `<div class="bar" role="img" aria-label="${Math.round(pc(r.quiet))}% tranquil, ${Math.round(pc(r.moderate))}% moderat, ${Math.round(pc(r.loud))}% sorollós"><i class="q" style="width:${pc(r.quiet)}%"></i><i class="m" style="width:${pc(r.moderate)}%"></i><i class="l" style="width:${pc(r.loud)}%"></i></div>`;
     line = `Mitjana ${Math.round(r.db)} dB · ${fmtLen(r.loud)} per carrers de més de 65 dB`;
   }
-  return `<div class="rt"><div class="rh"><b><i class="ln ${cls}"></i>${title}</b><span>${fmtLen(r.len)} · ${mins(r.len)} min</span></div>${bar}<small>${line}</small></div>`;
+  const up = Math.round(r.up), down = Math.round(r.down), ramp = Math.round(r.maxSlope * 100);
+  const elev = HASZ ? `<small class="el" aria-label="Pujada ${up} m, baixada ${down} m">↑ ${up} m · ↓ ${down} m · ${climbLabel(r.up)}${ramp >= 5 ? ` · rampa màx. ${ramp}%` : ''}</small>` : '';
+  return `<div class="rt"><div class="rh"><b><i class="ln ${cls}"></i>${title}</b><span>${fmtLen(r.len)} · ${mins(r.len)} min</span></div>${bar}<small>${line}</small>${elev}</div>`;
 }
 
 function renderRes() {
@@ -411,7 +452,7 @@ function renderRes() {
       : `La ruta tranquil·la ${cost}` + (saved >= 10 ? ` i et treu <em>${fmtLen(saved)} de carrers sorollosos</em>` : '') +
         (drop > 0 ? `${saved >= 10 ? ';' : ' i'} el soroll mitjà baixa <em>de ${Math.round(short.db)} a ${Math.round(best.db)} dB</em>` : '') + '.';
   }
-  $('#res').innerHTML = `<p class="sum">${sum}</p>` + rowHTML(M.route, '', best) + (same ? '' : rowHTML('Més curta', 'dash', short));
+  $('#res').innerHTML = `<p class="sum">${sum}</p>` + rowHTML(M.route, '', best) + (same ? '' : rowHTML('Més curta', 'dash', short)) + (HASZ ? profileHTML(best, short, same, M.route) : '');
   const S = st.stops, li = (cls, txt) => `<li><i class="sym ${cls}"></i><span>${txt}</span></li>`;
   const items = [];
   const gardens = S.jardins.map(g => li('garden', `Jardí d'illa: ${esc(g.p[2])}`));
@@ -422,6 +463,26 @@ function renderRes() {
   if (st.mode === 'fresca') items.push(...gardens);
   $('#stops').innerHTML = `<h2>Pel camí de la ${M.route.toLowerCase()}</h2>` + (items.length ? `<ul>${items.join('')}</ul>` : '<p class="empty">Cap font, refugi, lavabo ni jardí a prop de la ruta.</p>');
   hint();
+}
+
+function profileHTML(best, short, same, name) {
+  const rs = same ? [best] : [short, best];
+  let zmin = Infinity, zmax = -Infinity, dmax = 0;
+  for (const r of rs) { for (const [, z] of r.prof) { zmin = Math.min(zmin, z); zmax = Math.max(zmax, z); } dmax = Math.max(dmax, r.len); }
+  if (zmax - zmin < 10) { const mid = (zmax + zmin) / 2; zmin = mid - 5; zmax = mid + 5; }
+  const Wv = 300, Hv = 72, X = d => (d / (dmax || 1) * Wv).toFixed(1), Y = z => (Hv - 2 - (z - zmin) / (zmax - zmin) * (Hv - 4)).toFixed(1);
+  const line = r => 'M' + r.prof.map(([d, z]) => `${X(d)},${Y(z)}`).join('L');
+  const fill = line(best) + `L${X(best.len)},${Hv}L0,${Hv}Z`;
+  const diff = Math.round(best.up - short.up);
+  const cmp = same ? `Puja ${Math.round(best.up)} m i baixa ${Math.round(best.down)} m.`
+    : Math.abs(diff) < 5 ? 'Les dues rutes pugen gairebé el mateix.'
+    : `La ${name.toLowerCase()} puja <em>${Math.abs(diff)} m ${diff > 0 ? 'més' : 'menys'}</em> que la més curta.`;
+  const label = `Perfil d'altitud entre ${Math.round(zmin)} i ${Math.round(zmax)} m. ${cmp.replace(/<[^>]+>/g, '')}`;
+  return `<div class="prof"><div class="ph"><b>Perfil d'altitud</b></div>` +
+    `<div class="pg"><div class="py"><span>${Math.round(zmax)} m</span><span>${Math.round(zmin)} m</span></div>` +
+    `<svg viewBox="0 0 ${Wv} ${Hv}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}"><path class="f" d="${fill}"/>` +
+    (same ? '' : `<path class="s" d="${line(short)}"/>`) + `<path class="b" d="${line(best)}"/></svg>` +
+    `<span></span><div class="px"><span>0</span><span>${fmtLen(dmax)}</span></div></div><span class="cmp">${cmp}</span></div>`;
 }
 
 function renderMode() {
