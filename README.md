@@ -66,3 +66,8 @@ Totes venen d'[Open Data BCN](https://opendata-ajuntament.barcelona.cat/), de l'
 - **Ombra:** només es compta la dels arbres, segons la mida de cada exemplar. La dels edificis no es té en compte.
 - **Soroll:** ve del mapa de 2022, que no recull els canvis posteriors, com els eixos verds de l'Eixample del 2023.
 - **Carrers:** el graf és del 2019 i els trams són línies rectes entre cruïlles.
+
+## Llicència
+
+- **Codi** (`pipeline/`, `web/index.html` i el workflow): [MIT](LICENSE).
+- **Dades** (`web/data.json` i `data/static/`): deriven d'Open Data BCN i mantenen la llicència [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ca) de l'Ajuntament de Barcelona. Si les reutilitzes, cal citar-ne la font.
