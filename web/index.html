@@ -251,6 +251,29 @@ function init(data) {
   $('#how-noise').textContent = mt.noise ? `Soroll: ve del mapa estratègic de soroll de ${mt.noise.year}, un model del nivell sonor cada 2 m de dia (7–21 h), al vespre (21–23 h) i de nit (23–7 h). Per a cada tram fem la mitjana energètica al llarg del carrer, sense les cruïlles, i en guardem la font principal: trànsit, tren, indústria o oci i lleure. Cada dB per sobre de 50 penalitza, fins al màxim a 75 dB. El mapa és de ${mt.noise.year} i no recull els canvis posteriors${+mt.noise.year < 2023 ? ", com els eixos verds de l'Eixample inaugurats el 2023" : ''}.` : '';
   $('#src').innerHTML = `Dades d'Open Data BCN, preparades el ${esc(mt.generated)}: ` + Object.entries({graf: 'graf de carrers', arbrat_viari: 'arbrat viari', arbrat_parcs: 'arbrat de parcs', arbrat_zona: 'arbrat de zona', soroll: 'mapa de soroll', fonts: 'fonts', refugis: 'refugis climàtics', lavabos: 'lavabos', jardins: "jardins d'interior d'illa", meteo: 'previsió SMC'}).filter(([k]) => mt.sources[k]).map(([k, l]) => `<a href="${esc(mt.sources[k])}" target="_blank" rel="noopener">${l}</a>`).join(', ') + '.';
   renderWx();
+  liveForecast();
+}
+
+// The embedded forecast is from the last data build. Where the page may reach
+// the portal (CORS is open; the Claude artifact's content policy blocks it),
+// read the current one and keep the embedded copy as a fallback.
+async function liveForecast() {
+  const url = D.meta.forecast && D.meta.forecast.live;
+  if (!url || !url.startsWith('https://opendata-ajuntament.barcelona.cat/')) return;
+  try {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+    const res = await fetch(url, {signal: ctl.signal});
+    clearTimeout(timer);
+    if (!res.ok) return;
+    const xml = new DOMParser().parseFromString(await res.text(), 'application/xml');
+    const p = xml.querySelector('prediccio[idcomarca="13"]');
+    if (!p) return;
+    const num = v => v == null || v === '' || isNaN(+v) ? null : +v;
+    const days = [...p.querySelectorAll('variable')].map(v => ({date: v.getAttribute('data'), tmax: num(v.getAttribute('tempmax')), tmin: num(v.getAttribute('tempmin'))}));
+    if (!days.some(d => d.tmax != null && /^\d\d-\d\d-\d{4}$/.test(d.date || ''))) return;
+    D.meta.forecast = {...D.meta.forecast, days, created: xml.documentElement.getAttribute('datacreacio'), fresh: true};
+    renderWx();
+  } catch (e) { /* offline or blocked: keep the embedded forecast */ }
 }
 
 function renderWx() {

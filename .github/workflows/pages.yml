@@ -1,15 +1,14 @@
 name: Publica a GitHub Pages
 
-# Genera web/data.json amb les dades obertes del dia i publica la carpeta web/.
-# Cada dia es torna a baixar la previsió del temps; la resta de dades es renova
-# un cop per setmana, i els mapes de soroll (que no canvien) es guarden a la cache.
+# Publica la carpeta web/ tal com és al repositori. Les dades (web/data.json)
+# es generen en local amb pipeline/build.py: el portal Open Data BCN rebutja
+# les descàrregues des dels servidors de GitHub Actions.
 
 on:
   push:
     branches: [main]
+    paths: ["web/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
-  schedule:
-    - cron: "17 5 * * *"  # cada dia a les 05:17 UTC
 
 permissions:
   contents: read
@@ -23,37 +22,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-
-      - name: Setmana actual
-        id: week
-        run: echo "week=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
-
-      - name: Cache dels mapes de soroll
-        uses: actions/cache@v6
-        with:
-          path: data/raw/soroll__*.gpkg
-          key: noise-rasters-v1
-
-      - name: Cache de la resta de dades (una per setmana)
-        uses: actions/cache@v6
-        with:
-          path: |
-            data/raw/*
-            !data/raw/soroll__*.gpkg
-          key: raw-${{ steps.week.outputs.week }}
-
-      - name: Genera data.json
-        run: python3 -I pipeline/build.py --refresh=meteo
-
       - uses: actions/configure-pages@v6
-
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web

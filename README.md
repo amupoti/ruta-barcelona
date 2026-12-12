@@ -32,14 +32,22 @@ python3 -I pipeline/build.py
 - La primera vegada baixa uns 1.000 MB. Gairebé tot són els 15 mapes de soroll, que no canvien.
 - Per tornar a baixar algunes fonts: `--refresh=meteo,fonts`.
 - Per tornar-les a baixar totes: `--refresh`.
+- El graf de carrers el serveix CartoBCN, que no sempre respon. Per això n'hi ha una còpia a `data/static/`, que el pipeline fa servir si la descàrrega falla.
+
+Les dades s'han de generar al teu ordinador. El portal d'Open Data BCN rebutja les descàrregues des dels servidors de GitHub Actions, així que el workflow no pot fer-ho.
 
 ## Publicar-la a GitHub Pages
 
-El workflow `.github/workflows/pages.yml` genera `data.json` i publica la carpeta `web/`. S'executa:
+El workflow `.github/workflows/pages.yml` publica la carpeta `web/` tal com és al repositori. S'executa a cada push a `main` que canviï `web/`, i quan l'engegues a mà des de la pestanya Actions.
 
-- a cada push a `main`;
-- cada dia a les 05:17 UTC, perquè la previsió del temps estigui al dia;
-- quan l'engegues a mà des de la pestanya Actions.
+Per actualitzar les dades publicades:
+
+```bash
+python3 -I pipeline/build.py --refresh
+git commit -am "Actualitza les dades" && git push
+```
+
+La previsió del temps no depèn d'això: cada vegada que s'obre la pàgina, el navegador la demana al portal. Si no hi arriba, mostra la que es va guardar en generar les dades.
 
 Cal activar-ho una vegada a **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 

@@ -113,6 +113,9 @@ def fetch(url, tries=5):
             time.sleep(wait)
 
 
+RESOURCE_URLS = {}  # key -> download URL of the picked resource
+
+
 def download(key, refresh):
     slug, pick = SOURCES[key]
     pkg = json.loads(fetch(API + urllib.parse.quote(slug)))["result"]
@@ -121,6 +124,7 @@ def download(key, refresh):
     if not res:
         raise SystemExit(f"no resource matched for {slug}")
     r = res[0]
+    RESOURCE_URLS[key] = r["url"]
     dest = RAW / f"{key}__{r['name']}"
     if refresh or not dest.exists():
         print(f"download {slug}: {r['name']}")
@@ -602,7 +606,8 @@ def main():
             "maxPerp": MAX_PERP,
             "crown": CROWN,
             "sources": links,
-            "forecast": load_forecast(files["meteo"]),
+            # "live": the page reads the current forecast from there when it can
+            "forecast": {**load_forecast(files["meteo"]), "live": RESOURCE_URLS.get("meteo")},
             "edgeStride": 8,
             "noise": {"year": noise_year, "model": "raster", "periods": NOISE_PERIODS,
                       "sources": NOISE_SOURCES, "matched": matched},
