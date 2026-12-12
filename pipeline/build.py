@@ -112,8 +112,6 @@ ELEV_LINK = ("https://www.icgc.cat/en/Geoinformation-and-Maps/Data-and-products/
 # Example trips (lat, lon) -> snapped to the nearest graph node.
 PRESETS = [
     ("Pl. Catalunya → Sagrada Família", (41.3870, 2.1701), (41.4036, 2.1744)),
-    ("Arc de Triomf → Barceloneta", (41.3911, 2.1806), (41.3800, 2.1893)),
-    ("Pl. d'Espanya → Hospital Clínic", (41.3750, 2.1490), (41.3893, 2.1527)),
     ("Pl. del Sol → Park Güell", (41.4019, 2.1570), (41.4135, 2.1530)),
 ]
 
