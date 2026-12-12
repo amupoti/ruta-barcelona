@@ -49,6 +49,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
+# Copies kept in the repository for files whose host refuses some networks
+# (the street graph is served by CartoBCN, which answers 403 to GitHub Actions).
+STATIC = ROOT / "data" / "static"
 OUT = ROOT / "web" / "data.json"
 API = "https://opendata-ajuntament.barcelona.cat/data/api/3/action/package_show?id="
 UA = {"User-Agent": "ruta-barcelona/0.1"}
@@ -121,7 +124,14 @@ def download(key, refresh):
     dest = RAW / f"{key}__{r['name']}"
     if refresh or not dest.exists():
         print(f"download {slug}: {r['name']}")
-        dest.write_bytes(fetch(r["url"]))
+        try:
+            dest.write_bytes(fetch(r["url"]))
+        except Exception as e:
+            static = STATIC / r["name"]
+            if not static.exists():
+                raise
+            print(f"  download failed ({e}); using the copy in {static.relative_to(ROOT)}")
+            dest.write_bytes(static.read_bytes())
     return dest, f"https://opendata-ajuntament.barcelona.cat/data/ca/dataset/{slug}"
 
 
