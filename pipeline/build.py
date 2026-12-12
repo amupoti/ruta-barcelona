@@ -617,8 +617,10 @@ def plain(s):
 def load_addresses(path, nodes, ids, names_by_code):
     """Street -> runs of house numbers that share the nearest graph node.
 
-    Returns [[name, alt_name, count, [from, to, node, from, to, node, ...]], ...], where
-    node is the index in ids and each run holds numbers of one parity (one side of the street).
+    Returns (origin, [[name, alt_name, count, [from, to, x, y, from, to, x, y, ...]], ...]):
+    each run holds numbers of one parity (one side of the street) and x, y are the metres from
+    origin to that node. The page snaps x, y to its own graph, so this file never depends on
+    node numbering and works with a data.json from another build (stale browser caches).
     """
     cell = 100.0
     grid = defaultdict(list)
@@ -680,6 +682,8 @@ def load_addresses(path, nodes, ids, names_by_code):
                 st["alt"].add(alt)
             st["entries"].append((min(a, b), max(a, b), node))
 
+    ox = math.floor(min(nodes[n][0] for n in ids))
+    oy = math.floor(min(nodes[n][1] for n in ids))
     out, n_addr, n_runs = [], 0, 0
     for name in sorted(streets):
         st = streets[name]
@@ -695,10 +699,13 @@ def load_addresses(path, nodes, ids, names_by_code):
         runs.sort()
         n_addr += len(st["entries"])
         n_runs += len(runs)
-        out.append([name, sorted(st["alt"])[0] if st["alt"] else "", len(st["entries"]),
-                    [v for run in runs for v in run]])
+        flat = []
+        for a, b, node in runs:
+            nx, ny = nodes[ids[node]]
+            flat += [a, b, round(nx - ox), round(ny - oy)]
+        out.append([name, sorted(st["alt"])[0] if st["alt"] else "", len(st["entries"]), flat])
     print(f"addresses: {n_addr} entrances on {len(out)} streets -> {n_runs} runs ({skipped} skipped)")
-    return out
+    return (ox, oy), out
 
 
 def load_forecast(path):
@@ -763,7 +770,7 @@ def main():
           f"{min(elev.values()):.0f}-{max(elev.values()):.0f} m")
 
     t0 = time.time()
-    addresses = load_addresses(files["adreces"], nodes, sorted(keep),
+    addr_origin, addresses = load_addresses(files["adreces"], nodes, sorted(keep),
                                street_names_by_code(files["graf"]))
     print(f"  addresses mapped in {time.time() - t0:.0f}s")
 
@@ -827,8 +834,7 @@ def main():
     }
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"wrote {OUT} ({OUT.stat().st_size / 1024:.0f} KB)")
-    # Node indices in adreces.json only make sense with this data.json: the page checks the stamp.
-    ADDR_OUT.write_text(json.dumps({"generated": data["meta"]["generated"], "nodes": len(ids),
+    ADDR_OUT.write_text(json.dumps({"generated": data["meta"]["generated"], "origin": addr_origin, "stride": 4,
                                     "streets": addresses}, ensure_ascii=False, separators=(",", ":")),
                         encoding="utf-8")
     print(f"wrote {ADDR_OUT} ({ADDR_OUT.stat().st_size / 1024:.0f} KB)")

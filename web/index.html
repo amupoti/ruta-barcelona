@@ -626,18 +626,29 @@ function graphStreets() {
   }
   return GRAPH_STREETS;
 }
+// adreces.json gives each run of house numbers as coordinates, snapped to this graph when used,
+// so it works even if the browser has a data.json from another build in its cache.
 function loadAddresses() {
-  addrLoading ||= fetch('adreces.json').then(r => r.ok ? r.json() : null).then(j => {
-    // node numbers in adreces.json are only valid with the data.json built in the same run
-    if (!j || j.generated !== D.meta.generated || j.nodes !== NX.length) return null;
-    ADDR = j.streets.map(([name, alt, count, runs]) => ({name, count, runs, keys: [placeKey(name), ...(alt ? [placeKey(alt)] : [])]}));
+  const get = mode => fetch('adreces.json', {cache: mode}).then(r => r.ok ? r.json() : null);
+  addrLoading ||= get('default').then(j => j && j.stride === 4 ? j : get('reload')).then(j => {
+    if (!j || j.stride !== 4 || !Array.isArray(j.origin)) throw new Error('adreces.json: unknown format');
+    const sx = j.origin[0] - D.meta.origin[0], sy = j.origin[1] - D.meta.origin[1];
+    ADDR = j.streets.map(([name, alt, count, runs]) => {
+      for (let i = 2; i < runs.length; i += 4) { runs[i] += sx; runs[i + 1] += sy; }
+      return {name, count, runs, keys: [placeKey(name), ...(alt ? [placeKey(alt)] : [])]};
+    });
     const names = new Set([...D.names.filter(Boolean), ...ADDR.map(c => c.name)]);
     $('#streets').innerHTML = [...names].sort((a, b) => a.localeCompare(b, 'ca')).map(n => `<option value="${esc(n)}">`).join('');
     return ADDR;
-  }).catch(() => null);
+  }).catch(() => { addrLoading = null; return null; }); // try again on the next search
   return addrLoading;
 }
 
+function nearestNode(x, y) {
+  let best = 0, bd = Infinity;
+  for (let i = 0; i < NX.length; i++) { const d = (NX[i] - x) ** 2 + (NY[i] - y) ** 2; if (d < bd) { bd = d; best = i; } }
+  return best;
+}
 function nodeForStreet(idx) {
   let sx = 0, sy = 0, c = 0;
   const ends = [];
@@ -652,11 +663,11 @@ function nodeForStreet(idx) {
 function numberOn(street, n) {
   const R = street.runs;
   let best = null, bc = Infinity;
-  for (let i = 0; i < R.length; i += 3) {
+  for (let i = 0; i < R.length; i += 4) {
     const a = R[i], b = R[i + 1], side = a % 2 === n % 2;
     const d = n < a ? a - n : n > b ? n - b : 0;
     const cost = 2 * d + (side ? 0 : 21); // the same side of the street, unless it is 10+ numbers away
-    if (cost < bc) { bc = cost; best = {node: R[i + 2], exact: !cost, near: n < a ? a : n > b ? b : side ? n : a}; }
+    if (cost < bc) { bc = cost; best = {x: R[i + 2], y: R[i + 3], exact: !cost, near: n < a ? a : n > b ? b : side ? n : a}; }
   }
   return best;
 }
@@ -667,7 +678,7 @@ async function findPlace(text) {
     const m = bestStreet(street, addr, c => (numberOn(c, num).exact ? 1e6 : 0) + c.count);
     if (m) {
       const hit = numberOn(m.c, num);
-      return {node: hit.node, label: `${m.c.name}, ${hit.near}`,
+      return {node: nearestNode(hit.x, hit.y), label: `${m.c.name}, ${hit.near}`,
         msg: hit.exact ? '' : `No trobo el número ${num} de ${m.c.name}: et porto al ${hit.near}.`};
     }
   }
@@ -676,7 +687,7 @@ async function findPlace(text) {
   const a = addr && bestStreet(name, addr, c => c.count);
   const why = num == null ? '' : addr ? `No trobo el número ${num}: et porto al mig del carrer.` : 'Les adreces no s\'han pogut carregar: et porto al mig del carrer.';
   if (g && !(a && a.score > g.score)) return {node: nodeForStreet(g.c.idx), label: g.c.name, msg: why};
-  if (a) { const mid = (a.c.runs.length / 3) >> 1; return {node: a.c.runs[3 * mid + 2], label: a.c.name, msg: why}; }
+  if (a) { const R = a.c.runs, mid = (R.length / 4) >> 1; return {node: nearestNode(R[4 * mid + 2], R[4 * mid + 3]), label: a.c.name, msg: why}; }
   return null;
 }
 
@@ -813,8 +824,7 @@ function hover(x, y) {
 
 function pick(px, py) {
   const wx = (px - W / 2) / view.s + view.cx, wy = view.cy - (py - H / 2) / view.s;
-  let best = 0, bd = Infinity;
-  for (let i = 0; i < NX.length; i++) { const d = (NX[i] - wx) ** 2 + (NY[i] - wy) ** 2; if (d < bd) { bd = d; best = i; } }
+  const best = nearestNode(wx, wy);
   if (st.next === 'a') { st.a = best; st.b = null; st.label = {a: null, b: null}; st.next = 'b'; }
   else { st.b = best; st.label.b = null; st.next = 'a'; }
   $('#addr-msg').textContent = '';
