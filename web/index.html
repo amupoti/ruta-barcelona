@@ -104,24 +104,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 <body>
 <aside>
   <header>
-    <h1 id="title">Ruta fresca</h1>
-    <p class="lede" id="lede">Camina per l'ombra dels arbres de Barcelona.</p>
+    <h1 id="title">Ruta sense soroll</h1>
+    <p class="lede" id="lede">Camina pels carrers més tranquils de Barcelona.</p>
   </header>
 
   <div class="seg" role="group" aria-label="Tipus de ruta">
-    <button type="button" id="m-fresca" aria-pressed="true">Fresca<small>per l'ombra</small></button>
-    <button type="button" id="m-soroll" aria-pressed="false">Sense soroll<small>pels carrers tranquils</small></button>
+    <button type="button" id="m-fresca" aria-pressed="false">Fresca<small>per l'ombra</small></button>
+    <button type="button" id="m-soroll" aria-pressed="true">Sense soroll<small>pels carrers tranquils</small></button>
   </div>
 
   <p class="wx" id="wx">Previsió del temps: carregant…</p>
-  <section id="period" hidden>
-    <span class="lbl" id="per-lbl">Quan hi vas?</span>
-    <div class="seg" role="group" aria-labelledby="per-lbl">
-      <button type="button" data-p="D" aria-pressed="true">Dia<small>7–21 h</small></button>
-      <button type="button" data-p="E" aria-pressed="false">Vespre<small>21–23 h</small></button>
-      <button type="button" data-p="N" aria-pressed="false">Nit<small>23–7 h</small></button>
-    </div>
-  </section>
 
   <section aria-label="Trajecte">
     <div class="trip">
@@ -133,10 +125,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
     <datalist id="streets"></datalist>
   </section>
 
-  <section>
-    <h2>Exemples</h2>
-    <div class="row" id="presets"></div>
-  </section>
 
   <section>
     <label for="w" id="w-lbl">Quanta ombra vols?</label>
@@ -197,7 +185,7 @@ const MODES = {
     lo: 'Sorollós (75 dB o més)', legHi: 'Tranquil (50 dB o menys)', route: 'Ruta tranquil·la', grad: ['--loud', '--mid', '--quiet']}
 };
 const hour = new Date().getHours();
-const st = {mode: 'fresca', period: hour >= 7 && hour < 21 ? 'D' : hour >= 21 && hour < 23 ? 'E' : 'N', w: {fresca: 60, soroll: 60},
+const st = {mode: 'soroll', period: 'D', w: {fresca: 60, soroll: 60},
   a: null, b: null, label: {a: null, b: null}, next: 'a', layers: {color: true, fonts: true, refugis: true, lavabos: true, jardins: true}, routes: null, stops: null};
 const view = {cx: 0, cy: 0, s: 0.05};
 let G, NZ, HASZ = false;
@@ -289,7 +277,6 @@ function init(data) {
   HASZ = G.hasZ;
   SX = new Float32Array(G.n); SY = new Float32Array(G.n); BAD = new Float32Array(G.m);
   $('#streets').innerHTML = [...new Set(D.names.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ca')).map(s => `<option value="${esc(s)}">`).join('');
-  $('#presets').innerHTML = D.presets.map((p, i) => `<button type="button" class="chip" data-i="${i}">${esc(p.label)}</button>`).join('');
   const mt = D.meta;
   $('#how-shade').textContent = `Ombra: es calcula amb ${mt.trees.toLocaleString('ca')} arbres de carrer, parcs i zones verdes. Cada arbre a menys de ${mt.maxPerp} m de l'eix del carrer cobreix el tros que queda sota la copa, amb un radi segons la seva categoria de mida (de ${mt.crown.PRIMERA} m a ${mt.crown.EXEMPLAR} m; les palmeres compten menys). La ruta fresca fa pagar més cada metre al sol, tant com indiqui el control.`;
   $('#how-noise').textContent = mt.noise ? `Soroll: ve del mapa estratègic de soroll de ${mt.noise.year}, un model del nivell sonor cada 2 m de dia (7–21 h), al vespre (21–23 h) i de nit (23–7 h). Per a cada tram fem la mitjana energètica al llarg del carrer, sense les cruïlles, i en guardem la font principal: trànsit, tren, indústria o oci i lleure. Cada dB per sobre de 50 penalitza, fins al màxim a 75 dB. El mapa és de ${mt.noise.year} i no recull els canvis posteriors${+mt.noise.year < 2023 ? ", com els eixos verds de l'Eixample inaugurats el 2023" : ''}.` : '';
@@ -377,7 +364,7 @@ function rowHTML(title, cls, r) {
 function renderRes() {
   const R = st.routes, M = MODES[st.mode];
   if (!R) {
-    $('#res').innerHTML = `<p class="empty">${st.a == null ? 'Tria un origen i un destí: clica dos punts al mapa, escriu dos carrers o prova un exemple.' : 'Ara tria el destí.'}</p>`;
+    $('#res').innerHTML = `<p class="empty">${st.a == null ? 'Tria un origen i un destí: clica dos punts al mapa, o escriu dos carrers.' : 'Ara tria el destí.'}</p>`;
     $('#stops').innerHTML = '';
     hint();
     return;
@@ -440,14 +427,12 @@ function renderMode() {
   $('#grad').style.background = `linear-gradient(90deg,${M.grad.map(v => `var(${v})`).join(',')})`;
   $('#w').value = st.w[st.mode];
   $('#wx').hidden = st.mode !== 'fresca';
-  $('#period').hidden = st.mode !== 'soroll';
   $('#m-fresca').setAttribute('aria-pressed', st.mode === 'fresca');
   $('#m-soroll').setAttribute('aria-pressed', st.mode === 'soroll');
-  for (const b of $$('#period button')) b.setAttribute('aria-pressed', b.dataset.p === st.period);
 }
 
 function setMode(mode, fromHash) {
-  if (!MODES[mode]) mode = 'fresca';
+  if (!MODES[mode]) mode = 'soroll';
   st.mode = mode;
   if (!fromHash && location.hash.slice(1) !== mode) location.hash = mode;
   renderMode(); applyProfile(); compute();
@@ -667,21 +652,8 @@ $('#zfit').addEventListener('click', fitRoute);
 $('#m-fresca').addEventListener('click', () => setMode('fresca'));
 $('#m-soroll').addEventListener('click', () => setMode('soroll'));
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (D && MODES[h] && h !== st.mode) setMode(h, true); });
-$('#period').addEventListener('click', e => {
-  const b = e.target.closest('button[data-p]');
-  if (!b) return;
-  st.period = b.dataset.p;
-  renderMode(); applyProfile(); compute();
-});
 $('#w').addEventListener('input', e => { st.w[st.mode] = +e.target.value; compute(); });
 $('#swap').addEventListener('click', () => { [st.a, st.b] = [st.b, st.a]; [st.label.a, st.label.b] = [st.label.b, st.label.a]; syncInputs(); compute(); });
-$('#presets').addEventListener('click', e => {
-  const b = e.target.closest('button[data-i]');
-  if (!b) return;
-  const p = D.presets[+b.dataset.i];
-  st.a = p.a; st.b = p.b; st.next = 'a'; st.label = {a: null, b: null}; $('#addr-msg').textContent = '';
-  syncInputs(); compute(); fitRoute();
-});
 for (const [id, which] of [['#from', 'a'], ['#to', 'b']]) {
   $(id).addEventListener('change', async e => {
     const text = e.target.value.trim();
@@ -729,7 +701,7 @@ load().then(data => {
   init(data);
   $('#load').remove();
   resize();
-  if (!restore()) { const p = D.presets[0]; st.a = p.a; st.b = p.b; }
+  restore();
   const h = location.hash.slice(1);
   if (MODES[h]) st.mode = h;
   for (const k of Object.keys(st.layers)) $('#l-' + k).checked = st.layers[k];
