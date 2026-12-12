@@ -1,13 +1,14 @@
 name: Publica a GitHub Pages
 
-# Publica la carpeta web/ tal com és al repositori. Les dades (web/data.json)
-# es generen en local amb pipeline/build.py: el portal Open Data BCN rebutja
-# les descàrregues des dels servidors de GitHub Actions.
+# Publica la carpeta web/ tal com és al repositori, després de passar les proves
+# (tests.yml). Les dades (web/data.json i web/adreces.json) es generen en local amb
+# pipeline/build.py: el portal Open Data BCN rebutja les descàrregues des dels
+# servidors de GitHub Actions.
 
 on:
   push:
     branches: [main]
-    paths: ["web/**", ".github/workflows/pages.yml"]
+    paths: ["web/**", "pipeline/**", "tests/**", ".github/workflows/**"]
   workflow_dispatch:
 
 permissions:
@@ -20,7 +21,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    uses: ./.github/workflows/tests.yml
+
   build:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

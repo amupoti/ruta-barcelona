@@ -677,6 +677,9 @@ def load_addresses(path, nodes, ids, names_by_code):
                 # renamed since 2019 (or the graph lost an accent): current name, graph's street type
                 name = f"{kind} {short}" if kind and old.startswith(kind + " ") else short
                 alt = old
+            if not name:  # no name in the list and not in the graph: nothing to search it by
+                skipped += 1
+                continue
             st = streets.setdefault(name, {"alt": set(), "entries": []})
             if alt:
                 st["alt"].add(alt)

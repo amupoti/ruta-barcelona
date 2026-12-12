@@ -1,0 +1,28 @@
+name: Proves
+
+# Proves del pipeline i de les dades generades (Python) i de la lògica de la pàgina (Node).
+# El workflow de publicació les crida abans de publicar: si alguna falla, no es publica.
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Pipeline i dades (Python)
+        run: |
+          python3 --version
+          python3 -I -m unittest discover -s tests -v
+      - name: Pàgina (Node)
+        run: |
+          node --version
+          node --test tests/core.test.js

@@ -11,10 +11,10 @@ Tries origen i destí clicant el mapa o escrivint un carrer o una adreça amb n�
 
 ## Com funciona
 
-L'app és només frontend: `web/index.html`, `web/data.json` i `web/adreces.json`, sense servidor.
+L'app és només frontend: `web/index.html`, `web/core.js`, `web/data.json` i `web/adreces.json`, sense servidor.
 
 - `pipeline/build.py` descarrega les dades obertes, calcula l'ombra i el soroll de cada tram de carrer i escriu `web/data.json`. També escriu `web/adreces.json`, que associa cada número de cada carrer a la cruïlla més propera. Només fa servir la biblioteca estàndard de Python.
-- `web/index.html` carrega `data.json` i calcula les rutes al navegador. Fa servir l'algorisme de Dijkstra amb un cost per tram de `longitud × (1 + k × penalització)`, on `k` depèn del control lliscant.
+- `web/core.js` té la lògica sense interfície: les rutes, les pujades i la cerca d'adreces. `web/index.html` la fa servir, carrega `data.json` i calcula les rutes al navegador. Fa servir l'algorisme de Dijkstra amb un cost per tram de `longitud × (1 + k × penalització)`, on `k` depèn del control lliscant.
 
 ## Provar-la en local
 
@@ -38,9 +38,25 @@ python3 -I pipeline/build.py
 
 Les dades s'han de generar al teu ordinador. El portal d'Open Data BCN rebutja les descàrregues des dels servidors de GitHub Actions, així que el workflow no pot fer-ho.
 
+## Proves
+
+```bash
+python3 -I -m unittest discover -s tests
+```
+
+```bash
+node --test tests/core.test.js
+```
+
+- `tests/test_pipeline.py` prova les funcions del pipeline amb dades petites fetes a la mateixa prova, sense descàrregues.
+- `tests/test_data.py` revisa `web/data.json` i `web/adreces.json`. Cal passar-les després de regenerar les dades.
+- `tests/core.test.js` prova `web/core.js` (rutes, pujades, cerca d'adreces) amb les dades reals, i que el codi de la pàgina compila.
+
+GitHub Actions les passa a cada push i a cada pull request, i no publica la pàgina si alguna falla.
+
 ## Publicar-la a GitHub Pages
 
-El workflow `.github/workflows/pages.yml` publica la carpeta `web/` tal com és al repositori. S'executa a cada push a `main` que canviï `web/`, i quan l'engegues a mà des de la pestanya Actions.
+El workflow `.github/workflows/pages.yml` passa les proves i, si van bé, publica la carpeta `web/` tal com és al repositori. S'executa a cada push a `main` que canviï `web/`, `pipeline/`, `tests/` o els workflows, i quan l'engegues a mà des de la pestanya Actions.
 
 Per actualitzar les dades publicades:
 
@@ -76,6 +92,6 @@ La resta venen d'[Open Data BCN](https://opendata-ajuntament.barcelona.cat/), de
 
 ## Llicència
 
-- **Codi** (`pipeline/`, `web/index.html` i el workflow): [MIT](LICENSE).
+- **Codi** (`pipeline/`, `web/index.html`, `web/core.js`, `tests/` i els workflows): [MIT](LICENSE).
 - **Icones** de fonts, lavabos i jardins: [Maki](https://github.com/mapbox/maki), de Mapbox, de domini públic (CC0). El floc de neu dels refugis és propi.
 - **Dades** (`web/data.json`, `web/adreces.json` i `data/static/`): deriven d'Open Data BCN (Ajuntament de Barcelona) i de l'ICGC, i mantenen la seva llicència [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ca). Si les reutilitzes, cal citar-ne les fonts.
