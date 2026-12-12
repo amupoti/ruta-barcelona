@@ -1,0 +1,60 @@
+# Ruta Barcelona
+
+Planificador de rutes a peu per Barcelona amb dos modes:
+
+- **Fresca:** prioritza els carrers amb ombra d'arbres.
+- **Sense soroll:** prioritza els carrers tranquils de dia, al vespre o de nit.
+
+Tries origen i destí clicant el mapa o escrivint un carrer, i la pàgina compara la ruta més curta amb la recomanada. També mostra les fonts, els refugis climàtics, els lavabos i els jardins d'interior d'illa que trobaràs pel camí.
+
+## Com funciona
+
+L'app és només frontend: `web/index.html` i `web/data.json`, sense servidor.
+
+- `pipeline/build.py` descarrega les dades obertes, calcula l'ombra i el soroll de cada tram de carrer i escriu `web/data.json`. Només fa servir la biblioteca estàndard de Python.
+- `web/index.html` carrega `data.json` i calcula les rutes al navegador. Fa servir l'algorisme de Dijkstra amb un cost per tram de `longitud × (1 + k × penalització)`, on `k` depèn del control lliscant.
+
+## Provar-la en local
+
+```bash
+python3 -m http.server 8765 --directory web
+```
+
+Després obre http://localhost:8765.
+
+## Regenerar les dades
+
+```bash
+python3 -I pipeline/build.py
+```
+
+- Les descàrregues es guarden a `data/raw/`, que no es puja al repositori.
+- La primera vegada baixa uns 1.000 MB. Gairebé tot són els 15 mapes de soroll, que no canvien.
+- Per tornar a baixar algunes fonts: `--refresh=meteo,fonts`.
+- Per tornar-les a baixar totes: `--refresh`.
+
+## Publicar-la a GitHub Pages
+
+El workflow `.github/workflows/pages.yml` genera `data.json` i publica la carpeta `web/`. S'executa:
+
+- a cada push a `main`;
+- cada dia a les 05:17 UTC, perquè la previsió del temps estigui al dia;
+- quan l'engegues a mà des de la pestanya Actions.
+
+Cal activar-ho una vegada a **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+
+## Dades
+
+Totes venen d'[Open Data BCN](https://opendata-ajuntament.barcelona.cat/), de l'Ajuntament de Barcelona, amb llicència [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ca):
+
+- [Graf viari dels carrers](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/mapa-graf-viari-carrers-wms)
+- [Arbrat viari](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/arbrat-viari), [de parcs](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/arbrat-parcs) i [de zona](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/arbrat-zona)
+- [Mapa estratègic de soroll (ràsters)](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/rasters-mapa-estrategic-soroll)
+- [Fonts de beure](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/fonts), [refugis climàtics](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/xarxa-refugis-climatics), [lavabos públics](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/lavabos-publics) i [jardins d'interior d'illa](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/np-jardins-interiors-illa)
+- [Predicció meteorològica del Barcelonès](https://opendata-ajuntament.barcelona.cat/data/ca/dataset/prediccio-meteorologica-del-barcelones) (Servei Meteorològic de Catalunya)
+
+## Limitacions
+
+- **Ombra:** només es compta la dels arbres, segons la mida de cada exemplar. La dels edificis no es té en compte.
+- **Soroll:** ve del mapa de 2022, que no recull els canvis posteriors, com els eixos verds de l'Eixample del 2023.
+- **Carrers:** el graf és del 2019 i els trams són línies rectes entre cruïlles.

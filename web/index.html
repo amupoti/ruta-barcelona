@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ruta Barcelona</title>
+<meta name="claude:search" content="Ruta Barcelona és un planificador de rutes a peu per Barcelona amb dos modes: la ruta més fresca, per carrers amb ombra d'arbres, i la ruta sense soroll, per carrers tranquils segons l'hora del dia. Tries origen i destí clicant el mapa o escrivint un carrer, i compares la ruta més curta amb la recomanada, amb fonts, refugis climàtics, lavabos i jardins pel camí. El mapa pinta cada carrer segons l'ombra o el soroll.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4eee1,#101512);--ink:light-dark(#1f1b14,#ece7dc);--muted:light-dark(#b9b09c,#4a4d47);
+--panel:light-dark(#0f3a2a,#0b2219);--pink:#eef4ee;--soft:rgba(238,244,238,.72);
+--sun:light-dark(#e2602a,#f07a3a);--mid:light-dark(#d9a21f,#d1a93c);--shade:light-dark(#1f8a4c,#45c078);
+--quiet:light-dark(#4f8fb0,#6fb6d6);--loud:light-dark(#c42138,#ff5d70);
+--route:light-dark(#2347ff,#8ea6ff);--water:light-dark(#0e98cf,#3cbcec);--refuge:light-dark(#0f3a2a,#dff3e6);--wc:light-dark(#8a3fb8,#cf9df5);--garden:light-dark(#2e7d4f,#5fd08e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,384px) minmax(0,1fr);overflow:hidden}
+aside{background:var(--panel);color:var(--pink);overflow-y:auto;padding:26px 22px 36px;display:flex;flex-direction:column;gap:18px}
+h1{font-size:clamp(34px,4vw,46px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
+h2{font-size:15px;margin:0 0 8px;font-weight:600;color:var(--soft)}
+p{margin:0}
+a{color:inherit}
+.lede{color:var(--soft);margin-top:6px}
+.wx{border-left:3px solid var(--mid);padding:2px 0 2px 12px;font-size:15px}
+label,.lbl{display:block;font-size:14px;font-weight:600;color:var(--soft);margin-bottom:4px}
+.field{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:8px;margin-bottom:8px}
+.dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;background:var(--pink);color:var(--panel)}
+input[type=text]{width:100%;height:44px;font:inherit;font-size:16px;color:var(--pink);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.28);border-radius:8px;padding:0 12px}
+input[type=text]::placeholder{color:rgba(238,244,238,.5)}
+input:focus-visible,button:focus-visible{outline:3px solid var(--mid);outline-offset:2px}
+button{font:inherit;cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:8px 12px;border-radius:22px;border:1px solid rgba(255,255,255,.3);background:transparent;color:var(--pink);font-size:14px;text-align:left}
+.chip:hover{background:rgba(255,255,255,.1)}
+.ghost{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:transparent;color:var(--pink);font-size:14px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:rgba(0,0,0,.25);border-radius:10px;padding:4px;gap:4px}
+.seg button{min-height:44px;border:0;border-radius:7px;background:transparent;color:var(--pink);font-size:15px;font-weight:600;padding:4px 6px;line-height:1.2}
+.seg button small{display:block;font-weight:400;font-size:13px;color:var(--soft)}
+.seg button[aria-pressed=true]{background:var(--pink);color:var(--panel)}
+.seg button[aria-pressed=true] small{color:var(--panel)}
+input[type=range]{width:100%;height:44px;accent-color:#7fd8a2;margin:0}
+.scale{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--soft);margin-top:-6px}
+.grad{height:8px;border-radius:4px;margin:6px 0 4px}
+.rt{padding:12px 0;border-top:1px solid rgba(255,255,255,.16)}
+.rh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.rh b{display:flex;align-items:center;gap:8px;font-size:17px}
+.rh span{font-size:15px;font-variant-numeric:tabular-nums}
+.ln{width:26px;height:0;border-top:5px solid #8ea6ff;display:inline-block}
+.ln.dash{border-top:3px dashed var(--pink)}
+.bar{height:12px;border-radius:6px;background:#f07a3a;overflow:hidden;margin:8px 0 4px;display:flex}
+.bar i{display:block;height:100%}
+.bar .sh{background:#45c078}.bar .q{background:#7cc3dd}.bar .m{background:#e6b84a}.bar .l{background:#ff6b6b}
+small{font-size:13px;color:var(--soft)}
+.sum{font-size:17px;font-weight:600;line-height:1.35}
+.sum em{font-style:normal;color:#7fd8a2}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:15px}
+li{display:flex;gap:10px;align-items:flex-start}
+.sym{flex:none;width:12px;height:12px;margin-top:5px;display:inline-block}
+.sym.water{border-radius:50%;background:#3cbcec}
+.sym.ref{background:#dff3e6;border:2px solid #0f3a2a;outline:1px solid #dff3e6}
+.sym.wc{background:#cf9df5;transform:rotate(45deg) scale(.85)}
+.sym.garden{border-radius:50%;background:#5fd08e;border:2px solid #eef4ee}
+fieldset{border:0;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
+fieldset label{display:flex;align-items:center;gap:8px;min-height:36px;color:var(--pink);font-weight:400;font-size:15px;margin:0;cursor:pointer}
+fieldset input{width:18px;height:18px;accent-color:#7fd8a2}
+fieldset .sym{margin:0}
+details{font-size:14px;color:var(--soft)}
+details summary{cursor:pointer;min-height:36px;color:var(--pink);font-weight:600}
+details p{margin:6px 0}
+[hidden]{display:none!important}
+main{position:relative;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.zoom{position:absolute;right:14px;top:14px;display:grid;gap:6px}
+.zoom button{width:44px;height:44px;border-radius:10px;border:0;background:var(--bg);color:var(--ink);font-size:22px;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+#hint{position:absolute;left:14px;bottom:14px;right:74px;pointer-events:none}
+#hint span{display:inline-block;background:var(--ink);color:var(--bg);padding:7px 12px;border-radius:8px;font-size:14px;font-weight:600}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:5px 9px;border-radius:6px;white-space:nowrap;display:none;transform:translate(12px,-120%)}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;color:var(--ink)}
+.empty{color:var(--soft);font-size:15px}
+@media(max-width:860px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:56% minmax(0,1fr)}main{order:-1}aside{padding:20px 16px 28px}h1{font-size:34px}#res{order:-1}aside>header{order:-2}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<aside>
+  <header>
+    <h1 id="title">Ruta fresca</h1>
+    <p class="lede" id="lede">Camina per l'ombra dels arbres de Barcelona.</p>
+  </header>
+
+  <div class="seg" role="group" aria-label="Tipus de ruta">
+    <button type="button" id="m-fresca" aria-pressed="true">Fresca<small>per l'ombra</small></button>
+    <button type="button" id="m-soroll" aria-pressed="false">Sense soroll<small>pels carrers tranquils</small></button>
+  </div>
+
+  <p class="wx" id="wx">Previsió del temps: carregant…</p>
+  <section id="period" hidden>
+    <span class="lbl" id="per-lbl">Quan hi vas?</span>
+    <div class="seg" role="group" aria-labelledby="per-lbl">
+      <button type="button" data-p="D" aria-pressed="true">Dia<small>7–21 h</small></button>
+      <button type="button" data-p="E" aria-pressed="false">Vespre<small>21–23 h</small></button>
+      <button type="button" data-p="N" aria-pressed="false">Nit<small>23–7 h</small></button>
+    </div>
+  </section>
+
+  <section aria-label="Trajecte">
+    <div class="field"><span class="dot">A</span><div><label for="from">Des de</label><input type="text" id="from" list="streets" placeholder="Carrer, o clica al mapa" autocomplete="off"></div></div>
+    <div class="field"><span class="dot">B</span><div><label for="to">Fins a</label><input type="text" id="to" list="streets" placeholder="Carrer, o clica al mapa" autocomplete="off"></div></div>
+    <div class="row"><button type="button" class="ghost" id="swap">Intercanvia A i B</button></div>
+    <datalist id="streets"></datalist>
+  </section>
+
+  <section>
+    <h2>Exemples</h2>
+    <div class="row" id="presets"></div>
+  </section>
+
+  <section>
+    <label for="w" id="w-lbl">Quanta ombra vols?</label>
+    <input type="range" id="w" min="0" max="100" step="5" value="60">
+    <div class="scale"><span>Més curta</span><span id="w-hi">Més ombra</span></div>
+  </section>
+
+  <section id="res" aria-live="polite"></section>
+  <section id="stops"></section>
+
+  <section>
+    <h2>Mapa</h2>
+    <div class="grad" id="grad" aria-hidden="true"></div>
+    <div class="scale"><span id="leg-lo">Carrer al sol</span><span id="leg-hi">Carrer a l'ombra</span></div>
+    <fieldset id="layers">
+      <label><input type="checkbox" id="l-color" checked> Colors del mapa</label>
+      <label><input type="checkbox" id="l-fonts" checked><i class="sym water"></i> Fonts</label>
+      <label><input type="checkbox" id="l-refugis" checked><i class="sym ref"></i> Refugis climàtics</label>
+      <label><input type="checkbox" id="l-lavabos" checked><i class="sym wc"></i> Lavabos</label>
+      <label><input type="checkbox" id="l-jardins" checked><i class="sym garden"></i> Jardins d'illa</label>
+    </fieldset>
+  </section>
+
+  <details>
+    <summary>Com es calcula</summary>
+    <p id="how-shade"></p>
+    <p id="how-noise"></p>
+    <p>El graf de carrers és de 2019 i no inclou els camins interiors dels parcs. L'ombra dels edificis no es compta: els carrers estrets del Gòtic surten com a assolellats tot i que sovint no ho són.</p>
+    <p id="src"></p>
+  </details>
+</aside>
+
+<main id="mapwrap">
+  <canvas id="map" aria-label="Mapa de carrers de Barcelona acolorits segons l'ombra o el soroll; clica per triar origen i destí"></canvas>
+  <div class="zoom">
+    <button type="button" id="zin" aria-label="Apropa">+</button>
+    <button type="button" id="zout" aria-label="Allunya">−</button>
+    <button type="button" id="zfit" aria-label="Centra la ruta" style="font-size:15px">⤢</button>
+  </div>
+  <div id="hint"></div>
+  <div id="tip"></div>
+  <div id="load">Carregant dades…</div>
+</main>
+
+<script>
+{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const cv = $('#map'), ctx = cv.getContext('2d'), wrap = $('#mapwrap');
+const KEY = 'ruta-barcelona:v1', SPEED = 75; // m per minute, 4.5 km/h
+const PERIODS = {D: 'de dia', E: 'al vespre', N: 'de nit'};
+const SRC = ['', 'trànsit', 'grans infraestructures', 'tren', 'indústria', 'oci i lleure', 'vianants', 'patis escolars'];
+const MODES = {
+  fresca: {title: 'Ruta fresca', lede: "Camina per l'ombra dels arbres de Barcelona.", w: 'Quanta ombra vols?', hi: 'Més ombra',
+    lo: 'Carrer al sol', legHi: "Carrer a l'ombra", route: 'Ruta fresca', grad: ['--sun', '--mid', '--shade']},
+  soroll: {title: 'Ruta sense soroll', lede: 'Camina pels carrers més tranquils de Barcelona.', w: 'Quant silenci vols?', hi: 'Més silenci',
+    lo: 'Sorollós (75 dB o més)', legHi: 'Tranquil (50 dB o menys)', route: 'Ruta tranquil·la', grad: ['--loud', '--mid', '--quiet']}
+};
+const hour = new Date().getHours();
+const st = {mode: 'fresca', period: hour >= 7 && hour < 21 ? 'D' : hour >= 21 && hour < 23 ? 'E' : 'N', w: {fresca: 60, soroll: 60},
+  a: null, b: null, next: 'a', layers: {color: true, fonts: true, refugis: true, lavabos: true, jardins: true}, routes: null, stops: null};
+const view = {cx: 0, cy: 0, s: 0.05};
+let D, NX, NY, SX, SY, EA, EB, EL, ES, EN, NDB = {}, NSRC = {}, BAD, AS, AE, buckets = [], W = 0, H = 0, dpr = 1, pal = {}, queued = false, bbox;
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const fmtLen = m => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toLocaleString('ca', {maximumFractionDigits: 1, minimumFractionDigits: 1})} km`;
+const mins = m => Math.max(1, Math.round(m / SPEED));
+const noiseBad = db => Math.max(0, Math.min(1, (db - 50) / 25));
+
+/* ---------- colours (canvas needs resolved values) ---------- */
+function rgb(str) { const m = str.match(/[\d.]+/g) || [0, 0, 0]; return m.slice(0, 3).map(Number); }
+function mix(a, b, t) { return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(',')})`; }
+function ramp(lo, mid, hi) {
+  const [l, m, h] = [lo, mid, hi].map(rgb);
+  return Array.from({length: 11}, (_, i) => { const t = i / 10; return t < .5 ? mix(l, m, t * 2) : mix(m, h, (t - .5) * 2); });
+}
+function readPal() {
+  const p = document.createElement('span');
+  document.body.appendChild(p);
+  const get = v => { p.style.color = `var(${v})`; return getComputedStyle(p).color; };
+  for (const k of ['bg', 'ink', 'muted', 'sun', 'mid', 'shade', 'quiet', 'loud', 'route', 'water', 'refuge', 'wc', 'garden']) pal[k] = get('--' + k);
+  p.remove();
+  pal.fresca = ramp(pal.sun, pal.mid, pal.shade);
+  pal.soroll = ramp(pal.loud, pal.mid, pal.quiet);
+  req();
+}
+
+/* ---------- data ---------- */
+async function load() {
+  const r = await fetch('data.json');
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  if (!r.body || !r.body.getReader) return r.json();
+  const rd = r.body.getReader(), parts = [];
+  let got = 0;
+  for (;;) {
+    const {done, value} = await rd.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    $('#load').textContent = `Carregant dades… ${Math.round(got / 1024)} KB`;
+  }
+  const buf = new Uint8Array(got);
+  let o = 0;
+  for (const c of parts) { buf.set(c, o); o += c.length; }
+  return JSON.parse(new TextDecoder().decode(buf));
+}
+
+function init(data) {
+  D = data;
+  const K = D.meta.edgeStride || 5, n = D.nodes.length / 2, m = D.edges.length / K;
+  NX = new Float64Array(n); NY = new Float64Array(n); SX = new Float32Array(n); SY = new Float32Array(n);
+  for (let i = 0; i < n; i++) { NX[i] = D.nodes[2 * i]; NY[i] = D.nodes[2 * i + 1]; }
+  EA = new Int32Array(m); EB = new Int32Array(m); EL = new Float32Array(m); ES = new Uint8Array(m); EN = new Int32Array(m); BAD = new Float32Array(m);
+  for (const p of 'DEN') { NDB[p] = new Uint8Array(m); NSRC[p] = new Uint8Array(m); }
+  for (let e = 0; e < m; e++) {
+    const k = K * e;
+    EA[e] = D.edges[k]; EB[e] = D.edges[k + 1]; EL[e] = D.edges[k + 2]; ES[e] = D.edges[k + 3]; EN[e] = D.edges[k + 4];
+    [...'DEN'].forEach((p, j) => { const v = D.edges[k + 5 + j] ?? 550; NDB[p][e] = Math.floor(v / 10); NSRC[p][e] = v % 10; });
+  }
+  AS = new Int32Array(n + 1);
+  for (let e = 0; e < m; e++) { AS[EA[e] + 1]++; AS[EB[e] + 1]++; }
+  for (let i = 0; i < n; i++) AS[i + 1] += AS[i];
+  AE = new Int32Array(2 * m);
+  const fill = AS.slice(0, n);
+  for (let e = 0; e < m; e++) { AE[fill[EA[e]]++] = e; AE[fill[EB[e]]++] = e; }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < n; i++) { x0 = Math.min(x0, NX[i]); x1 = Math.max(x1, NX[i]); y0 = Math.min(y0, NY[i]); y1 = Math.max(y1, NY[i]); }
+  bbox = [x0, y0, x1, y1];
+  $('#streets').innerHTML = [...new Set(D.names.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ca')).map(s => `<option value="${esc(s)}">`).join('');
+  $('#presets').innerHTML = D.presets.map((p, i) => `<button type="button" class="chip" data-i="${i}">${esc(p.label)}</button>`).join('');
+  const mt = D.meta;
+  $('#how-shade').textContent = `Ombra: es calcula amb ${mt.trees.toLocaleString('ca')} arbres de carrer, parcs i zones verdes. Cada arbre a menys de ${mt.maxPerp} m de l'eix del carrer cobreix el tros que queda sota la copa, amb un radi segons la seva categoria de mida (de ${mt.crown.PRIMERA} m a ${mt.crown.EXEMPLAR} m; les palmeres compten menys). La ruta fresca fa pagar més cada metre al sol, tant com indiqui el control.`;
+  $('#how-noise').textContent = mt.noise ? `Soroll: ve del mapa estratègic de soroll de ${mt.noise.year}, un model del nivell sonor cada 2 m de dia (7–21 h), al vespre (21–23 h) i de nit (23–7 h). Per a cada tram fem la mitjana energètica al llarg del carrer, sense les cruïlles, i en guardem la font principal: trànsit, tren, indústria o oci i lleure. Cada dB per sobre de 50 penalitza, fins al màxim a 75 dB. El mapa és de ${mt.noise.year} i no recull els canvis posteriors${+mt.noise.year < 2023 ? ", com els eixos verds de l'Eixample inaugurats el 2023" : ''}.` : '';
+  $('#src').innerHTML = `Dades d'Open Data BCN, preparades el ${esc(mt.generated)}: ` + Object.entries({graf: 'graf de carrers', arbrat_viari: 'arbrat viari', arbrat_parcs: 'arbrat de parcs', arbrat_zona: 'arbrat de zona', soroll: 'mapa de soroll', fonts: 'fonts', refugis: 'refugis climàtics', lavabos: 'lavabos', jardins: "jardins d'interior d'illa", meteo: 'previsió SMC'}).filter(([k]) => mt.sources[k]).map(([k, l]) => `<a href="${esc(mt.sources[k])}" target="_blank" rel="noopener">${l}</a>`).join(', ') + '.';
+  renderWx();
+}
+
+function renderWx() {
+  const f = D.meta.forecast, now = new Date();
+  const day = d => { const [dd, mm, yy] = d.split('-').map(Number); return new Date(yy, mm - 1, dd); };
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const label = d => { const diff = Math.round((day(d) - today) / 864e5); return diff === 0 ? 'avui' : diff === 1 ? 'demà' : diff === -1 ? 'ahir' : `el ${d.replaceAll('-', '/')}`; };
+  const days = (f.days || []).filter(d => d.tmax != null && d.date && day(d.date) >= today);
+  if (!days.length) { $('#wx').textContent = 'Sense previsió recent per a avui.'; return; }
+  const hot = days.some(d => d.tmax >= 28);
+  $('#wx').textContent = `Previsió per al ${f.comarca} (SMC): ${days.map(d => `${label(d.date)} ${d.tmax} °C de màxima`).join(', ')}. ` +
+    (hot ? 'Dia de calor: val la pena anar per l\'ombra.' : 'No fa calor; la ruta fresca és per als dies de més de 28 °C.');
+}
+
+/* ---------- profile: badness 0..1 per edge, buckets for colouring ---------- */
+function applyProfile() {
+  const m = EA.length, nd = NDB[st.period];
+  for (let e = 0; e < m; e++) BAD[e] = st.mode === 'fresca' ? 1 - ES[e] / 100 : noiseBad(nd[e]);
+  buckets = Array.from({length: 11}, () => []);
+  for (let e = 0; e < m; e++) buckets[Math.round((1 - BAD[e]) * 10)].push(e);
+}
+
+/* ---------- routing ---------- */
+function shortest(a, b, k) {
+  if (a === b) return {nodes: [a], edges: []};
+  const n = NX.length, dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1);
+  const hk = [], hv = [];
+  const push = (key, v) => { let i = hk.length; hk.push(key); hv.push(v); while (i > 0) { const p = (i - 1) >> 1; if (hk[p] <= key) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; } hk[i] = key; hv[i] = v; };
+  const pop = () => { const top = hv[0], key = hk.pop(), v = hv.pop(), len = hk.length; if (len) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= len) break; if (c + 1 < len && hk[c + 1] < hk[c]) c++; if (hk[c] >= key) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; } hk[i] = key; hv[i] = v; } return top; };
+  dist[a] = 0; push(0, a);
+  while (hk.length) {
+    const d = hk[0], u = pop();
+    if (d > dist[u]) continue;
+    if (u === b) break;
+    for (let j = AS[u]; j < AS[u + 1]; j++) {
+      const e = AE[j], v = EA[e] === u ? EB[e] : EA[e];
+      const c = d + EL[e] * (1 + k * BAD[e]);
+      if (c < dist[v]) { dist[v] = c; prev[v] = e; push(c, v); }
+    }
+  }
+  if (!isFinite(dist[b])) return null;
+  const edges = [], nodes = [b];
+  for (let u = b; u !== a;) { const e = prev[u]; edges.push(e); u = EA[e] === u ? EB[e] : EA[e]; nodes.push(u); }
+  edges.reverse(); nodes.reverse();
+  return {nodes, edges};
+}
+
+function stats(r) {
+  const nd = NDB[st.period];
+  let L = 0, S = 0, E = 0, q = 0, md = 0, ld = 0;
+  for (const e of r.edges) {
+    const l = EL[e], db = nd[e];
+    L += l; S += l * ES[e] / 100; E += l * 10 ** (db / 10);
+    if (db < 55) q += l; else if (db < 65) md += l; else ld += l;
+  }
+  return Object.assign(r, {len: L, shade: L ? S / L : 1, sun: L - S, db: L ? 10 * Math.log10(E / L) : 0, quiet: q, moderate: md, loud: ld});
+}
+
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
+  return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+}
+
+function stopsNear(r) {
+  const lim = {jardins: 80, fonts: 30, refugis: 60, lavabos: 60};
+  const out = Object.fromEntries(Object.keys(lim).map(k => [k, []]));
+  if (!r || r.nodes.length < 2) return out;
+  const ns = r.nodes;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const i of ns) { x0 = Math.min(x0, NX[i]); x1 = Math.max(x1, NX[i]); y0 = Math.min(y0, NY[i]); y1 = Math.max(y1, NY[i]); }
+  for (const kind of Object.keys(out)) {
+    const L = lim[kind];
+    for (const p of D[kind] || []) {
+      const [x, y] = p;
+      if (x < x0 - L || x > x1 + L || y < y0 - L || y > y1 + L) continue;
+      let best = Infinity, at = 0;
+      for (let j = 0; j < ns.length - 1; j++) {
+        const d = segDist(x, y, NX[ns[j]], NY[ns[j]], NX[ns[j + 1]], NY[ns[j + 1]]);
+        if (d < best) { best = d; at = j; }
+      }
+      if (best <= L) out[kind].push({p, at});
+    }
+    out[kind].sort((a, b) => a.at - b.at);
+  }
+  return out;
+}
+
+const sameRoute = (r1, r2) => r1 && r2 && r1.edges.length === r2.edges.length && r1.edges.every((e, i) => e === r2.edges[i]);
+
+function compute() {
+  if (st.a == null || st.b == null) { st.routes = null; st.stops = null; renderRes(); req(); save(); return; }
+  const short = shortest(st.a, st.b, 0), best = shortest(st.a, st.b, st.w[st.mode] / 100 * 4);
+  if (short) stats(short);
+  if (best) stats(best);
+  st.routes = {short, best, same: sameRoute(short, best)};
+  st.stops = stopsNear(best);
+  renderRes(); req(); save();
+}
+
+/* ---------- panel ---------- */
+function rowHTML(title, cls, r) {
+  let bar, line;
+  if (st.mode === 'fresca') {
+    const pct = Math.round(r.shade * 100);
+    bar = `<div class="bar" role="img" aria-label="${pct}% a l'ombra"><i class="sh" style="width:${pct}%"></i></div>`;
+    line = `${pct}% a l'ombra · ${fmtLen(r.sun)} al sol`;
+  } else {
+    const pc = v => r.len ? (100 * v / r.len).toFixed(1) : 0;
+    bar = `<div class="bar" role="img" aria-label="${Math.round(pc(r.quiet))}% tranquil, ${Math.round(pc(r.moderate))}% moderat, ${Math.round(pc(r.loud))}% sorollós"><i class="q" style="width:${pc(r.quiet)}%"></i><i class="m" style="width:${pc(r.moderate)}%"></i><i class="l" style="width:${pc(r.loud)}%"></i></div>`;
+    line = `Mitjana ${Math.round(r.db)} dB · ${fmtLen(r.loud)} per carrers de més de 65 dB`;
+  }
+  return `<div class="rt"><div class="rh"><b><i class="ln ${cls}"></i>${title}</b><span>${fmtLen(r.len)} · ${mins(r.len)} min</span></div>${bar}<small>${line}</small></div>`;
+}
+
+function renderRes() {
+  const R = st.routes, M = MODES[st.mode];
+  if (!R) {
+    $('#res').innerHTML = `<p class="empty">${st.a == null ? 'Tria un origen i un destí: clica dos punts al mapa, escriu dos carrers o prova un exemple.' : 'Ara tria el destí.'}</p>`;
+    $('#stops').innerHTML = '';
+    hint();
+    return;
+  }
+  const {short, best, same} = R;
+  if (!short || !best) { $('#res').innerHTML = '<p class="empty">No s\'ha trobat cap ruta entre aquests dos punts.</p>'; $('#stops').innerHTML = ''; hint(); return; }
+  if (!short.len) { $('#res').innerHTML = '<p class="empty">L\'origen i el destí són el mateix punt.</p>'; $('#stops').innerHTML = ''; hint(); return; }
+  const extra = best.len - short.len, dm = mins(best.len) - mins(short.len);
+  const cost = `fa <em>${fmtLen(Math.max(0, extra))} més</em> (${dm > 0 ? '+' + dm + ' min' : 'gairebé el mateix temps'})`;
+  let sum;
+  if (st.mode === 'fresca') {
+    sum = same ? 'La ruta més curta ja és la més fresca.' : `La ruta fresca ${cost} i t'estalvia <em>${fmtLen(Math.max(0, short.sun - best.sun))} de sol</em>.`;
+  } else {
+    const saved = short.loud - best.loud, drop = Math.round(short.db) - Math.round(best.db);
+    sum = same ? `La ruta més curta ja és la més tranquil·la ${PERIODS[st.period]}.`
+      : `La ruta tranquil·la ${cost}` + (saved >= 10 ? ` i et treu <em>${fmtLen(saved)} de carrers sorollosos</em>` : '') +
+        (drop > 0 ? `${saved >= 10 ? ';' : ' i'} el soroll mitjà baixa <em>de ${Math.round(short.db)} a ${Math.round(best.db)} dB</em>` : '') + '.';
+  }
+  $('#res').innerHTML = `<p class="sum">${sum}</p>` + rowHTML(M.route, '', best) + (same ? '' : rowHTML('Més curta', 'dash', short));
+  const S = st.stops, li = (cls, txt) => `<li><i class="sym ${cls}"></i><span>${txt}</span></li>`;
+  const items = [];
+  const gardens = S.jardins.map(g => li('garden', `Jardí d'illa: ${esc(g.p[2])}`));
+  if (st.mode === 'soroll') items.push(...gardens);
+  if (S.fonts.length) items.push(li('water', `${S.fonts.length} ${S.fonts.length === 1 ? 'font' : 'fonts'} d'aigua potable <small>(${S.fonts.map(f => f.p[2]).filter(Boolean).slice(0, 4).map(esc).join(', ')}${S.fonts.length > 4 ? '…' : ''})</small>`));
+  for (const r of S.refugis) items.push(li('ref', `Refugi climàtic: ${esc(r.p[2])}`));
+  for (const l of S.lavabos) items.push(li('wc', `Lavabo públic${l.p[2] && !/^wc/i.test(l.p[2]) ? ': ' + esc(l.p[2]) : ''}`));
+  if (st.mode === 'fresca') items.push(...gardens);
+  $('#stops').innerHTML = `<h2>Pel camí de la ${M.route.toLowerCase()}</h2>` + (items.length ? `<ul>${items.join('')}</ul>` : '<p class="empty">Cap font, refugi, lavabo ni jardí a prop de la ruta.</p>');
+  hint();
+}
+
+function renderMode() {
+  const M = MODES[st.mode];
+  $('#title').textContent = M.title;
+  $('#lede').textContent = M.lede;
+  $('#w-lbl').textContent = M.w;
+  $('#w-hi').textContent = M.hi;
+  $('#leg-lo').textContent = M.lo;
+  $('#leg-hi').textContent = M.legHi;
+  $('#grad').style.background = `linear-gradient(90deg,${M.grad.map(v => `var(${v})`).join(',')})`;
+  $('#w').value = st.w[st.mode];
+  $('#wx').hidden = st.mode !== 'fresca';
+  $('#period').hidden = st.mode !== 'soroll';
+  $('#m-fresca').setAttribute('aria-pressed', st.mode === 'fresca');
+  $('#m-soroll').setAttribute('aria-pressed', st.mode === 'soroll');
+  for (const b of $$('#period button')) b.setAttribute('aria-pressed', b.dataset.p === st.period);
+}
+
+function setMode(mode, fromHash) {
+  if (!MODES[mode]) mode = 'fresca';
+  st.mode = mode;
+  if (!fromHash && location.hash.slice(1) !== mode) location.hash = mode;
+  renderMode(); applyProfile(); compute();
+}
+
+function hint() {
+  const t = st.next === 'b' && st.a != null ? 'Ara clica el destí (B)' : st.routes ? 'Clica al mapa per triar un altre origen' : 'Clica al mapa per triar l\'origen (A)';
+  $('#hint').innerHTML = `<span>${t}</span>`;
+}
+
+function nodeName(i) {
+  for (let j = AS[i]; j < AS[i + 1]; j++) { const nm = D.names[EN[AE[j]]]; if (nm) return nm; }
+  return '';
+}
+function syncInputs() {
+  $('#from').value = st.a == null ? '' : nodeName(st.a);
+  $('#to').value = st.b == null ? '' : nodeName(st.b);
+}
+
+function nodeForStreet(name) {
+  const idx = D.names.indexOf(name);
+  if (idx < 0) return null;
+  let sx = 0, sy = 0, c = 0;
+  const ends = [];
+  for (let e = 0; e < EN.length; e++) if (EN[e] === idx) { for (const v of [EA[e], EB[e]]) { sx += NX[v]; sy += NY[v]; c++; ends.push(v); } }
+  if (!c) return null;
+  sx /= c; sy /= c;
+  let best = ends[0], bd = Infinity;
+  for (const v of ends) { const d = (NX[v] - sx) ** 2 + (NY[v] - sy) ** 2; if (d < bd) { bd = d; best = v; } }
+  return best;
+}
+
+/* ---------- map ---------- */
+function resize() {
+  dpr = window.devicePixelRatio || 1;
+  W = wrap.clientWidth; H = wrap.clientHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  req();
+}
+function req() { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; draw(); }); } }
+
+function fitBox(x0, y0, x1, y1, pad = 48) {
+  const w = Math.max(x1 - x0, 200), h = Math.max(y1 - y0, 200);
+  view.s = Math.min(8, Math.max(0.01, Math.min((W - 2 * pad) / w, (H - 2 * pad) / h)));
+  view.cx = (x0 + x1) / 2; view.cy = (y0 + y1) / 2;
+  req();
+}
+function fitRoute() {
+  const R = st.routes;
+  const ns = R ? [...(R.best?.nodes || []), ...(R.short?.nodes || [])] : [st.a, st.b].filter(v => v != null);
+  if (!ns.length) { fitBox(...bbox, 16); return; }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const i of ns) { x0 = Math.min(x0, NX[i]); x1 = Math.max(x1, NX[i]); y0 = Math.min(y0, NY[i]); y1 = Math.max(y1, NY[i]); }
+  fitBox(x0, y0, x1, y1, 60);
+}
+function zoomAt(px, py, f) {
+  const wx = (px - W / 2) / view.s + view.cx, wy = view.cy - (py - H / 2) / view.s;
+  view.s = Math.min(8, Math.max(0.01, view.s * f));
+  view.cx = wx - (px - W / 2) / view.s; view.cy = wy + (py - H / 2) / view.s;
+  req();
+}
+
+function pathRoute(r) {
+  ctx.beginPath();
+  r.nodes.forEach((i, j) => j ? ctx.lineTo(SX[i], SY[i]) : ctx.moveTo(SX[i], SY[i]));
+}
+
+function draw() {
+  if (!D || !W) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, W, H);
+  const s = view.s, ox = W / 2 - view.cx * s, oy = H / 2 + view.cy * s;
+  for (let i = 0; i < NX.length; i++) { SX[i] = NX[i] * s + ox; SY[i] = oy - NY[i] * s; }
+  const lw = Math.max(1, Math.min(9, s * 9)), colors = pal[st.mode];
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.setLineDash([]);
+  for (let k = 0; k <= 10; k++) {
+    ctx.strokeStyle = st.layers.color ? colors[k] : pal.muted;
+    ctx.beginPath();
+    for (const e of buckets[k]) {
+      const x1 = SX[EA[e]], y1 = SY[EA[e]], x2 = SX[EB[e]], y2 = SY[EB[e]];
+      if ((x1 < -9 && x2 < -9) || (x1 > W + 9 && x2 > W + 9) || (y1 < -9 && y2 < -9) || (y1 > H + 9 && y2 > H + 9)) continue;
+      ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+    }
+    ctx.stroke();
+  }
+  const R = st.routes;
+  if (R) {
+    if (R.short && !R.same && R.short.nodes.length > 1) {
+      pathRoute(R.short); ctx.strokeStyle = pal.bg; ctx.lineWidth = 7; ctx.stroke();
+      ctx.setLineDash([7, 7]); ctx.strokeStyle = pal.ink; ctx.lineWidth = 3; ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (R.best && R.best.nodes.length > 1) {
+      pathRoute(R.best); ctx.strokeStyle = pal.bg; ctx.lineWidth = 10; ctx.stroke();
+      ctx.strokeStyle = pal.route; ctx.lineWidth = 6; ctx.stroke();
+    }
+  }
+  drawPois(ox, oy, s);
+  for (const [n, txt] of [[st.a, 'A'], [st.b, 'B']]) {
+    if (n == null) continue;
+    ctx.beginPath(); ctx.arc(SX[n], SY[n], 13, 0, 7); ctx.fillStyle = pal.ink; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = pal.bg; ctx.stroke();
+    ctx.fillStyle = pal.bg; ctx.font = '800 14px Archivo, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(txt, SX[n], SY[n] + 1);
+  }
+}
+
+function drawPois(ox, oy, s) {
+  const on = st.stops || {};
+  const onSet = new Set(Object.values(on).flat().map(o => o.p));
+  const vis = (x, y) => x > -10 && x < W + 10 && y > -10 && y < H + 10;
+  const shape = {
+    fonts: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = pal.water; ctx.fill(); },
+    refugis: (x, y, r) => { ctx.fillStyle = pal.refuge; ctx.strokeStyle = pal.bg; ctx.lineWidth = 2; ctx.fillRect(x - r, y - r, 2 * r, 2 * r); ctx.strokeRect(x - r, y - r, 2 * r, 2 * r); },
+    lavabos: (x, y, r) => { ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fillStyle = pal.wc; ctx.fill(); ctx.strokeStyle = pal.bg; ctx.lineWidth = 1.5; ctx.stroke(); },
+    jardins: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r + 1, 0, 7); ctx.fillStyle = pal.garden; ctx.fill(); ctx.strokeStyle = pal.bg; ctx.lineWidth = 2; ctx.stroke(); }
+  };
+  const minS = {fonts: 0.35, refugis: 0.12, lavabos: 0.2, jardins: 0.08};
+  ctx.font = '600 13px Archivo, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  for (const kind of ['fonts', 'lavabos', 'jardins', 'refugis']) {
+    if (!st.layers[kind]) continue;
+    for (const p of D[kind] || []) {
+      const isOn = onSet.has(p);
+      if (!isOn && s < minS[kind]) continue;
+      const x = p[0] * s + ox, y = oy - p[1] * s;
+      if (!vis(x, y)) continue;
+      const r = isOn ? 6 : Math.max(2.5, Math.min(5, s * 5));
+      shape[kind](x, y, r);
+      if (isOn && kind !== 'fonts' && s > 0.5) {
+        ctx.lineWidth = 3; ctx.strokeStyle = pal.bg; ctx.strokeText(p[2], x + 10, y);
+        ctx.fillStyle = pal.ink; ctx.fillText(p[2], x + 10, y);
+      }
+    }
+  }
+}
+
+/* hover tooltip */
+let hoverQ = false, hx = 0, hy = 0;
+function hover(x, y) {
+  hx = x; hy = y;
+  if (hoverQ) return;
+  hoverQ = true;
+  requestAnimationFrame(() => {
+    hoverQ = false;
+    let best = -1, bd = 9;
+    for (let e = 0; e < EA.length; e++) {
+      const ax = SX[EA[e]], ay = SY[EA[e]], bx = SX[EB[e]], by = SY[EB[e]];
+      if ((ax < hx - 9 && bx < hx - 9) || (ax > hx + 9 && bx > hx + 9) || (ay < hy - 9 && by < hy - 9) || (ay > hy + 9 && by > hy + 9)) continue;
+      const d = segDist(hx, hy, ax, ay, bx, by);
+      if (d < bd) { bd = d; best = e; }
+    }
+    const tip = $('#tip');
+    if (best < 0 || view.s < 0.2) { tip.style.display = 'none'; return; }
+    const nm = D.names[EN[best]] || 'Carrer sense nom';
+    if (st.mode === 'fresca') tip.textContent = `${nm} · ${ES[best]}% a l'ombra`;
+    else { const src = SRC[NSRC[st.period][best]]; tip.textContent = `${nm} · ${NDB[st.period][best]} dB ${PERIODS[st.period]}${src ? ' · sobretot ' + src : ''}`; }
+    tip.style.left = hx + 'px'; tip.style.top = hy + 'px'; tip.style.display = 'block';
+  });
+}
+
+function pick(px, py) {
+  const wx = (px - W / 2) / view.s + view.cx, wy = view.cy - (py - H / 2) / view.s;
+  let best = 0, bd = Infinity;
+  for (let i = 0; i < NX.length; i++) { const d = (NX[i] - wx) ** 2 + (NY[i] - wy) ** 2; if (d < bd) { bd = d; best = i; } }
+  if (st.next === 'a') { st.a = best; st.b = null; st.next = 'b'; }
+  else { st.b = best; st.next = 'a'; }
+  syncInputs(); compute();
+}
+
+/* pointer: drag to pan, pinch / wheel to zoom, tap to pick */
+const ptrs = new Map();
+let drag = null, pinch = null;
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, {x: e.offsetX, y: e.offsetY});
+  if (ptrs.size === 1) drag = {x: e.offsetX, y: e.offsetY, cx: view.cx, cy: view.cy, moved: false};
+  else if (ptrs.size === 2) { const [p, q] = [...ptrs.values()]; pinch = {d: Math.hypot(p.x - q.x, p.y - q.y) || 1, s: view.s}; if (drag) drag.moved = true; }
+});
+cv.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) { if (e.pointerType === 'mouse') hover(e.offsetX, e.offsetY); return; }
+  ptrs.set(e.pointerId, {x: e.offsetX, y: e.offsetY});
+  if (ptrs.size === 2 && pinch) {
+    const [p, q] = [...ptrs.values()];
+    zoomAt((p.x + q.x) / 2, (p.y + q.y) / 2, pinch.s * (Math.hypot(p.x - q.x, p.y - q.y) / pinch.d) / view.s);
+    return;
+  }
+  if (drag) {
+    const dx = e.offsetX - drag.x, dy = e.offsetY - drag.y;
+    if (Math.abs(dx) + Math.abs(dy) > 5) drag.moved = true;
+    if (drag.moved) { view.cx = drag.cx - dx / view.s; view.cy = drag.cy + dy / view.s; $('#tip').style.display = 'none'; req(); }
+  }
+});
+function endPtr(e, canPick) {
+  ptrs.delete(e.pointerId);
+  if (ptrs.size < 2) pinch = null;
+  if (ptrs.size === 1) { const [p] = [...ptrs.values()]; drag = {x: p.x, y: p.y, cx: view.cx, cy: view.cy, moved: true}; return; }
+  if (!ptrs.size) { if (canPick && drag && !drag.moved) pick(e.offsetX, e.offsetY); drag = null; }
+}
+cv.addEventListener('pointerup', e => endPtr(e, true));
+cv.addEventListener('pointercancel', e => endPtr(e, false));
+cv.addEventListener('pointerleave', () => { $('#tip').style.display = 'none'; });
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, {passive: false});
+$('#zin').addEventListener('click', () => zoomAt(W / 2, H / 2, 1.6));
+$('#zout').addEventListener('click', () => zoomAt(W / 2, H / 2, 1 / 1.6));
+$('#zfit').addEventListener('click', fitRoute);
+
+/* panel controls */
+$('#m-fresca').addEventListener('click', () => setMode('fresca'));
+$('#m-soroll').addEventListener('click', () => setMode('soroll'));
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (D && MODES[h] && h !== st.mode) setMode(h, true); });
+$('#period').addEventListener('click', e => {
+  const b = e.target.closest('button[data-p]');
+  if (!b) return;
+  st.period = b.dataset.p;
+  renderMode(); applyProfile(); compute();
+});
+$('#w').addEventListener('input', e => { st.w[st.mode] = +e.target.value; compute(); });
+$('#swap').addEventListener('click', () => { [st.a, st.b] = [st.b, st.a]; syncInputs(); compute(); });
+$('#presets').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]');
+  if (!b) return;
+  const p = D.presets[+b.dataset.i];
+  st.a = p.a; st.b = p.b; st.next = 'a';
+  syncInputs(); compute(); fitRoute();
+});
+for (const [id, which] of [['#from', 'a'], ['#to', 'b']]) {
+  $(id).addEventListener('change', e => {
+    const n = nodeForStreet(e.target.value.trim());
+    if (n == null) { syncInputs(); return; }
+    st[which] = n; st.next = st.a != null && st.b == null ? 'b' : 'a';
+    compute(); fitRoute();
+  });
+}
+for (const k of Object.keys(st.layers)) {
+  $('#l-' + k).addEventListener('change', e => { st.layers[k] = e.target.checked; req(); save(); });
+}
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({v: D.meta.generated, a: st.a, b: st.b, w: st.w, mode: st.mode, layers: st.layers})); } catch (_) {}
+}
+function restore() {
+  try {
+    const o = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (!o) return false;
+    if (o.mode && MODES[o.mode]) st.mode = o.mode;
+    if (o.w && typeof o.w === 'object') Object.assign(st.w, o.w);
+    const {shade, ...rest} = o.layers || {};
+    Object.assign(st.layers, rest);
+    if (shade === false) st.layers.color = false;
+    if (o.v !== D.meta.generated) return false;
+    st.a = o.a; st.b = o.b;
+    return st.a != null && st.b != null;
+  } catch (_) { return false; }
+}
+
+const themeObs = new MutationObserver(readPal);
+themeObs.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readPal);
+const ro = new ResizeObserver(resize);
+ro.observe(wrap);
+
+readPal();
+load().then(data => {
+  init(data);
+  $('#load').remove();
+  resize();
+  if (!restore()) { const p = D.presets[0]; st.a = p.a; st.b = p.b; }
+  const h = location.hash.slice(1);
+  if (MODES[h]) st.mode = h;
+  for (const k of Object.keys(st.layers)) $('#l-' + k).checked = st.layers[k];
+  renderMode(); applyProfile(); syncInputs(); compute(); fitRoute();
+}).catch(err => { $('#load').textContent = 'No s\'han pogut carregar les dades (' + err.message + ').'; });
+}
+</script>
+</body>
+</html>

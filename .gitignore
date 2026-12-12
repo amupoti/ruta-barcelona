@@ -1,0 +1,6 @@
+# Dades descarregades pel pipeline (uns 1.000 MB): es tornen a baixar quan cal
+data/raw/
+*.part
+
+__pycache__/
+.DS_Store
