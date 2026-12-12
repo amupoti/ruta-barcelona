@@ -14,7 +14,7 @@
 --panel:light-dark(#0f3a2a,#0b2219);--pink:#eef4ee;--soft:rgba(238,244,238,.72);
 --sun:light-dark(#e2602a,#f07a3a);--mid:light-dark(#d9a21f,#d1a93c);--shade:light-dark(#1f8a4c,#45c078);
 --quiet:light-dark(#4f8fb0,#6fb6d6);--loud:light-dark(#c42138,#ff5d70);
---route:light-dark(#2347ff,#8ea6ff);--water:light-dark(#0e98cf,#3cbcec);--refuge:light-dark(#0f3a2a,#dff3e6);--wc:light-dark(#8a3fb8,#cf9df5);--garden:light-dark(#2e7d4f,#5fd08e)}
+--route:light-dark(#2347ff,#8ea6ff);--water:light-dark(#0e98cf,#3cbcec);--refuge:light-dark(#1f1b14,#ece7dc);--wc:light-dark(#8a3fb8,#cf9df5);--garden:light-dark(#2e7d4f,#5fd08e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
@@ -75,11 +75,9 @@ small{font-size:13px;color:var(--soft)}
 .sum em{font-style:normal;color:#7fd8a2}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:15px}
 li{display:flex;gap:10px;align-items:flex-start}
-.sym{flex:none;width:12px;height:12px;margin-top:5px;display:inline-block}
-.sym.water{border-radius:50%;background:#3cbcec}
-.sym.ref{background:#dff3e6;border:2px solid #0f3a2a;outline:1px solid #dff3e6}
-.sym.wc{background:#cf9df5;transform:rotate(45deg) scale(.85)}
-.sym.garden{border-radius:50%;background:#5fd08e;border:2px solid #eef4ee}
+.sym{flex:none;width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;color:var(--panel)}
+.sym svg{width:14px;height:14px;fill:currentColor}
+.sym.water{background:#3cbcec}.sym.ref{background:#eef4ee}.sym.wc{background:#cf9df5}.sym.garden{background:#5fd08e}
 fieldset{border:0;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}
 fieldset label{display:flex;align-items:center;gap:8px;min-height:36px;color:var(--pink);font-weight:400;font-size:15px;margin:0;cursor:pointer}
 fieldset input{width:18px;height:18px;accent-color:#7fd8a2}
@@ -155,10 +153,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
     <div class="scale"><span id="leg-lo">Carrer al sol</span><span id="leg-hi">Carrer a l'ombra</span></div>
     <fieldset id="layers">
       <label><input type="checkbox" id="l-color" checked> Colors del mapa</label>
-      <label><input type="checkbox" id="l-fonts" checked><i class="sym water"></i> Fonts</label>
-      <label><input type="checkbox" id="l-refugis" checked><i class="sym ref"></i> Refugis climàtics</label>
-      <label><input type="checkbox" id="l-lavabos" checked><i class="sym wc"></i> Lavabos</label>
-      <label><input type="checkbox" id="l-jardins" checked><i class="sym garden"></i> Jardins d'illa</label>
+      <label><input type="checkbox" id="l-fonts" checked><i class="sym water" data-sym="water"></i> Fonts</label>
+      <label><input type="checkbox" id="l-refugis" checked><i class="sym ref" data-sym="ref"></i> Refugis climàtics</label>
+      <label><input type="checkbox" id="l-lavabos" checked><i class="sym wc" data-sym="wc"></i> Lavabos</label>
+      <label><input type="checkbox" id="l-jardins" checked><i class="sym garden" data-sym="garden"></i> Jardins d'illa</label>
     </fieldset>
   </section>
 
@@ -216,12 +214,49 @@ function ramp(lo, mid, hi) {
   const [l, m, h] = [lo, mid, hi].map(rgb);
   return Array.from({length: 11}, (_, i) => { const t = i / 10; return t < .5 ? mix(l, m, t * 2) : mix(m, h, (t - .5) * 2); });
 }
+/* Point icons: water drop, toilet and garden from Maki (Mapbox, CC0); the snowflake is drawn here with strokes. */
+const ICONS = {
+  fonts: {vb: 15, d: 'M7.5 14C9.57688 14 12 12.7117 12 9.43241C12 7.20724 8.53844 2.2883 7.5 1C6.57691 2.2883 3 7.09007 3 9.43241C3 12.7117 5.42312 14 7.5 14Z'},
+  lavabos: {vb: 15, d: 'M3 1.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0ZM11.5 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM3.29 4a1 1 0 0 0-.868.504L.566 7.752a.5.5 0 1 0 .868.496l1.412-2.472A345.048 345.048 0 0 0 1 11h2v2.5a.5.5 0 0 0 1 0V11h1v2.5a.5.5 0 0 0 1 0V11h2L6.103 5.687l1.463 2.561a.5.5 0 1 0 .868-.496L6.578 4.504A1 1 0 0 0 5.71 4H3.29ZM9 4.5a.5.5 0 0 1 .5-.5h4a.5.5 0 0 1 .5.5v5a.5.5 0 0 1-1 0v4a.5.5 0 0 1-1 0v-4h-1v4a.5.5 0 0 1-1 0v-4a.5.5 0 0 1-1 0v-5Z'},
+  jardins: {vb: 15, d: 'M13,8c0,3.31-2.19,6-5.5,6S2,11.31,2,8c2.2643,0.0191,4.2694,1.4667,5,3.61V7H4.5C3.6716,7,3,6.3284,3,5.5v-3 C3,2.2239,3.2239,2,3.5,2c0.1574,0,0.3056,0.0741,0.4,0.2l1.53,2l1.65-3c0.1498-0.232,0.4593-0.2985,0.6913-0.1487 C7.8308,1.0898,7.8815,1.1404,7.92,1.2l1.65,3l1.53-2c0.1657-0.2209,0.4791-0.2657,0.7-0.1C11.9259,2.1944,12,2.3426,12,2.5v3 C12,6.3284,11.3284,7,10.5,7H8v4.61C8.7306,9.4667,10.7357,8.0191,13,8z'},
+  refugis: {vb: 24, stroke: 2.4, d: 'M12 21.5L12 2.5M20.23 16.75L3.77 7.25M20.23 7.25L3.77 16.75M14.7 3.8L12 6.4L9.3 3.8M6.25 5.56L7.15 9.2L3.55 10.24M3.55 13.76L7.15 14.8L6.25 18.44M9.3 20.2L12 17.6L14.7 20.2M17.75 18.44L16.85 14.8L20.45 13.76M20.45 10.24L16.85 9.2L17.75 5.56'}
+};
+const POI_COLOR = {fonts: 'water', refugis: 'refuge', lavabos: 'wc', jardins: 'garden'};
+const SYM_KIND = {water: 'fonts', ref: 'refugis', wc: 'lavabos', garden: 'jardins'};
+const symHTML = cls => {
+  const ic = ICONS[SYM_KIND[cls]];
+  const look = ic.stroke ? ` fill="none" stroke="currentColor" stroke-width="${ic.stroke}" stroke-linecap="round" stroke-linejoin="round"` : '';
+  return `<i class="sym ${cls}"><svg viewBox="0 0 ${ic.vb} ${ic.vb}" aria-hidden="true"><path d="${ic.d}"${look}/></svg></i>`;
+};
+let sprites = {};
+function luminance(css) {
+  const [r, g, b] = (css.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+// A round badge with the icon, drawn once per kind and size at the screen's pixel density.
+function sprite(kind, r) {
+  const key = kind + r;
+  if (sprites[key]) return sprites[key];
+  const R = r + 1.5, n = Math.ceil(2 * R * dpr), c = document.createElement('canvas');
+  c.width = c.height = n;
+  const g = c.getContext('2d'), col = pal[POI_COLOR[kind]], ic = ICONS[kind], size = r * 1.3;
+  g.scale(n / (2 * R), n / (2 * R));
+  g.beginPath(); g.arc(R, R, R, 0, 7); g.fillStyle = pal.bg; g.fill();
+  g.beginPath(); g.arc(R, R, r, 0, 7); g.fillStyle = col; g.fill();
+  g.translate(R - size / 2, R - size / 2); g.scale(size / ic.vb, size / ic.vb);
+  const glyph = luminance(col) > 0.4 ? pal.bg : '#fff';
+  if (ic.stroke) { g.strokeStyle = glyph; g.lineWidth = ic.stroke; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D(ic.d)); }
+  else { g.fillStyle = glyph; g.fill(new Path2D(ic.d)); }
+  return (sprites[key] = c);
+}
+
 function readPal() {
   const p = document.createElement('span');
   document.body.appendChild(p);
   const get = v => { p.style.color = `var(${v})`; return getComputedStyle(p).color; };
   for (const k of ['bg', 'ink', 'muted', 'sun', 'mid', 'shade', 'quiet', 'loud', 'route', 'water', 'refuge', 'wc', 'garden']) pal[k] = get('--' + k);
   p.remove();
+  sprites = {};
   pal.fresca = ramp(pal.sun, pal.mid, pal.shade);
   pal.soroll = ramp(pal.loud, pal.mid, pal.quiet);
   req();
@@ -462,7 +497,7 @@ function renderRes() {
         (drop > 0 ? `${saved >= 10 ? ';' : ' i'} el soroll mitjà baixa <em>de ${Math.round(short.db)} a ${Math.round(best.db)} dB</em>` : '') + '.';
   }
   $('#res').innerHTML = `<p class="sum">${sum}</p>` + rowHTML(M.route, '', best) + (same ? '' : rowHTML('Més curta', 'dash', short)) + (HASZ ? profileHTML(best, short, same, M.route) : '');
-  const S = st.stops, li = (cls, txt) => `<li><i class="sym ${cls}"></i><span>${txt}</span></li>`;
+  const S = st.stops, li = (cls, txt) => `<li>${symHTML(cls)}<span>${txt}</span></li>`;
   const items = [];
   const gardens = S.jardins.map(g => li('garden', `Jardí d'illa: ${esc(g.p[2])}`));
   if (st.mode === 'soroll') items.push(...gardens);
@@ -647,6 +682,7 @@ async function findPlace(text) {
 
 /* ---------- map ---------- */
 function resize() {
+  if ((window.devicePixelRatio || 1) !== dpr) sprites = {};
   dpr = window.devicePixelRatio || 1;
   W = wrap.clientWidth; H = wrap.clientHeight;
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
@@ -722,28 +758,31 @@ function draw() {
 function drawPois(ox, oy, s) {
   const on = st.stops || {};
   const onSet = new Set(Object.values(on).flat().map(o => o.p));
-  const vis = (x, y) => x > -10 && x < W + 10 && y > -10 && y < H + 10;
-  const shape = {
-    fonts: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = pal.water; ctx.fill(); },
-    refugis: (x, y, r) => { ctx.fillStyle = pal.refuge; ctx.strokeStyle = pal.bg; ctx.lineWidth = 2; ctx.fillRect(x - r, y - r, 2 * r, 2 * r); ctx.strokeRect(x - r, y - r, 2 * r, 2 * r); },
-    lavabos: (x, y, r) => { ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fillStyle = pal.wc; ctx.fill(); ctx.strokeStyle = pal.bg; ctx.lineWidth = 1.5; ctx.stroke(); },
-    jardins: (x, y, r) => { ctx.beginPath(); ctx.arc(x, y, r + 1, 0, 7); ctx.fillStyle = pal.garden; ctx.fill(); ctx.strokeStyle = pal.bg; ctx.lineWidth = 2; ctx.stroke(); }
-  };
+  const vis = (x, y) => x > -14 && x < W + 14 && y > -14 && y < H + 14;
   const minS = {fonts: 0.35, refugis: 0.12, lavabos: 0.2, jardins: 0.08};
-  ctx.font = '600 13px Archivo, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const icons = s >= 0.45, top = [];
+  const badge = (kind, x, y, r) => { const c = sprite(kind, r), R = r + 1.5; ctx.drawImage(c, x - R, y - R, 2 * R, 2 * R); };
   for (const kind of ['fonts', 'lavabos', 'jardins', 'refugis']) {
     if (!st.layers[kind]) continue;
+    const col = pal[POI_COLOR[kind]], rDot = Math.max(2.5, Math.min(4.5, s * 6)), rIcon = Math.round(Math.max(7, Math.min(9, s * 8)));
     for (const p of D[kind] || []) {
       const isOn = onSet.has(p);
       if (!isOn && s < minS[kind]) continue;
       const x = p[0] * s + ox, y = oy - p[1] * s;
       if (!vis(x, y)) continue;
-      const r = isOn ? 6 : Math.max(2.5, Math.min(5, s * 5));
-      shape[kind](x, y, r);
-      if (isOn && kind !== 'fonts' && s > 0.5) {
-        ctx.lineWidth = 3; ctx.strokeStyle = pal.bg; ctx.strokeText(p[2], x + 10, y);
-        ctx.fillStyle = pal.ink; ctx.fillText(p[2], x + 10, y);
-      }
+      if (isOn) { top.push([kind, p, x, y]); continue; }
+      if (icons) { badge(kind, x, y, rIcon); continue; }
+      ctx.beginPath(); ctx.arc(x, y, rDot, 0, 7); ctx.fillStyle = col; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = pal.bg; ctx.stroke();
+    }
+  }
+  // points along the route: always as icons, on top, with their name when zoomed in
+  ctx.font = '600 13px Archivo, system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  for (const [kind, p, x, y] of top) {
+    badge(kind, x, y, 10);
+    if (kind !== 'fonts' && s > 0.5 && p[2]) {
+      ctx.lineWidth = 3; ctx.strokeStyle = pal.bg; ctx.strokeText(p[2], x + 15, y);
+      ctx.fillStyle = pal.ink; ctx.fillText(p[2], x + 15, y);
     }
   }
 }
@@ -873,6 +912,7 @@ function restore() {
   } catch (_) { return false; }
 }
 
+for (const el of document.querySelectorAll('[data-sym]')) el.outerHTML = symHTML(el.dataset.sym);
 const themeObs = new MutationObserver(readPal);
 themeObs.observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readPal);

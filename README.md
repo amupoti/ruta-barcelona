@@ -77,4 +77,5 @@ La resta venen d'[Open Data BCN](https://opendata-ajuntament.barcelona.cat/), de
 ## Llicència
 
 - **Codi** (`pipeline/`, `web/index.html` i el workflow): [MIT](LICENSE).
+- **Icones** de fonts, lavabos i jardins: [Maki](https://github.com/mapbox/maki), de Mapbox, de domini públic (CC0). El floc de neu dels refugis és propi.
 - **Dades** (`web/data.json`, `web/adreces.json` i `data/static/`): deriven d'Open Data BCN (Ajuntament de Barcelona) i de l'ICGC, i mantenen la seva llicència [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ca). Si les reutilitzes, cal citar-ne les fonts.
