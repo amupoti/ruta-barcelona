@@ -17,11 +17,11 @@ trees on either sidewalk count once (the walker can pick the shaded side).
 Building shade is not modelled.
 
 Noise model: the newest Strategic Noise Map rasters (2 m grid, dB(A) at 4 m
-height) for day 7-21 h, evening 21-23 h and night 23-7 h. For each street
+height) for the day, 7-21 h (the web app only plans daytime walks). For each street
 segment we sample the total level every NOISE_STEP m along the axis and at
 NOISE_OFFSETS across it (skipping NOISE_TRIM m at each end, where the cross
 street leaks in), drop pixels inside buildings (value 0), and keep the
-energetic mean. The loudest source per period comes from the per-source
+energetic mean. The loudest source comes from the per-source
 rasters (road traffic, rail, industry, leisure). Rasters are GeoPackage
 gridded coverages of float32 TIFF tiles, read here with sqlite3 and a small
 LZW decoder.
@@ -91,7 +91,7 @@ SOURCES = {
 NOISE_DATASET = "rasters-mapa-estrategic-soroll"
 NOISE_RX = re.compile(r"(\d{4})_Raster_(Total|Transit_Viari|Ferrocarrils|Industria|Oci_Lleure)_"
                       r"(Dia|Vespre|Nit)_Mapa_Estrategic_Soroll_BCN\.gpkg")
-NOISE_PERIODS = ["D", "E", "N"]
+NOISE_PERIODS = ["D"]  # the rasters also cover evening (E) and night (N)
 NOISE_PERIOD_OF = {"Dia": "D", "Vespre": "E", "Nit": "N"}
 # loudest-source codes stored as 1..7 (0 = none above 40 dB); the codes match
 # the web app's labels, the 2022 rasters fill TRANSIT, FFCC, INDUST and OCI
@@ -109,11 +109,6 @@ ELEV_TILE = 5000  # m per requested tile: 1000 x 1000 cells, about 18 MB of text
 ELEV_LINK = ("https://www.icgc.cat/en/Geoinformation-and-Maps/Data-and-products/Elevations/"
              "Territorial-elevations/Elevation-models")
 
-# Example trips (lat, lon) -> snapped to the nearest graph node.
-PRESETS = [
-    ("Pl. Catalunya → Sagrada Família", (41.3870, 2.1701), (41.4036, 2.1744)),
-    ("Pl. del Sol → Park Güell", (41.4019, 2.1570), (41.4135, 2.1530)),
-]
 
 
 def fetch(url, tries=5):
@@ -161,7 +156,7 @@ def download_noise(refresh):
     by_year = defaultdict(dict)
     for r in pkg["resources"]:
         m = NOISE_RX.fullmatch(r.get("name", ""))
-        if m:
+        if m and NOISE_PERIOD_OF[m.group(3)] in NOISE_PERIODS:
             by_year[m.group(1)][(m.group(2), NOISE_PERIOD_OF[m.group(3)])] = r
     if not by_year:
         raise SystemExit(f"no noise raster found in {NOISE_DATASET}")
@@ -345,6 +340,50 @@ def load_points(path, xcols, ycols, namecols):
         seen.add(key)
         name = " · ".join(dict.fromkeys(fix_text(r.get(c)) for c in namecols if fix_text(r.get(c))))
         pts.append((x, y, name))
+    return pts
+
+
+REFUGE_WORD = r"refugi\s+c[il]+m[àa]tic"
+
+
+def refuge_name(name, inst):
+    """(institution, readable name) of one row of the refuge list: no '*tags', no bare 'Refugi climàtic'."""
+    name = re.sub(r"\s+", " ", fix_text(name)).strip()
+    inst = re.sub(r"\s+", " ", fix_text(inst)).strip()
+    name = re.sub(rf"\s*\*\s*{REFUGE_WORD}\s*$", "", name, flags=re.I)
+    name = re.sub(rf"^{REFUGE_WORD}\s*", "", name, flags=re.I)
+    name = re.sub(r"^(?:de la |del |de l')", "", name, flags=re.I).lstrip("* ")
+    name = re.sub(r"^pati d'escola.*", "pati", name, flags=re.I)
+    base, _, tag = name.partition("*")  # "Supermercat Consum *Balmes": the branch
+    base, tag = base.strip(), tag.strip()
+    if inst:
+        return inst, f"{inst} ({base})" if base and base.lower() not in inst.lower() else inst
+    return "", f"{base} ({tag})" if base and tag else base or tag
+
+
+def load_refuges(path):
+    """Climate refuges, one point per building, with readable names; closed ones left out."""
+    spots, seen, closed = {}, set(), 0
+    for r in read_csv(path):
+        r = {k.lstrip("\ufeff"): (v or "").lstrip("\ufeff") for k, v in r.items() if k}
+        x, y = num(r.get("geo_epgs_25831_x")), num(r.get("geo_epgs_25831_y"))
+        rid = r.get("register_id") or (x, y, r.get("name"))
+        if not x or not y or rid in seen:
+            continue
+        seen.add(rid)
+        if re.search(r"\*\s*tancat", r.get("name", ""), re.I):  # "*Tancat per obres"
+            closed += 1
+            continue
+        inst, label = refuge_name(r.get("name"), r.get("institution_name"))
+        if not label:
+            label = " ".join(filter(None, (fix_text(r.get("addresses_road_name")),
+                                           r.get("addresses_start_street_number", "").strip())))
+        spots.setdefault((round(x), round(y)), []).append((x, y, inst or label, label))
+    pts = []
+    for rows in spots.values():  # several refuges in one building: one point, every place named once
+        name = rows[0][3] if len(rows) == 1 else " · ".join(dict.fromkeys(place for *_, place, _ in rows))
+        pts.append((rows[0][0], rows[0][1], name))
+    print(f"refugis: {len(seen)} in the list, {closed} closed -> {len(pts)} places")
     return pts
 
 
@@ -778,8 +817,7 @@ def main():
     print(f"  addresses mapped in {time.time() - t0:.0f}s")
 
     fonts = load_points(files["fonts"], ["X_ETRS89"], ["Y_ETRS89"], ["NOM"])
-    refugis = load_points(files["refugis"], ["geo_epgs_25831_x"], ["geo_epgs_25831_y"],
-                          ["institution_name", "name"])
+    refugis = load_refuges(files["refugis"])
     lavabos = load_points(files["lavabos"], ["geo_epgs_25831_x"], ["geo_epgs_25831_y"], ["name"])
     lavabos = [(x, y, re.sub(r"^WC\s+P[úu]blic\s*\*?\s*", "", n, flags=re.I) or n) for x, y, n in lavabos]
     jardins = load_points(files["jardins"], ["geo_epgs_25831_x"], ["geo_epgs_25831_y"], ["name"])
@@ -798,16 +836,12 @@ def main():
         if name not in name_idx:
             name_idx[name] = len(names)
             names.append(name)
-        # per period: dB (rounded) * 10 + loudest-source code
+        # daytime noise: dB (rounded) * 10 + loudest-source code
         flat_edges += [idx[a], idx[b], round(length, 1), round(s * 100), name_idx[name],
                        *(math.floor(db + 0.5) * 10 + src for db, src in nz)]
 
     def rel(pts):
         return [[round(x - ox), round(y - oy), n] for x, y, n in pts]
-
-    def snap(lat, lon):
-        x, y = latlon_to_utm31(lat, lon)
-        return min(range(len(ids)), key=lambda i: (nodes[ids[i]][0] - x) ** 2 + (nodes[ids[i]][1] - y) ** 2)
 
     data = {
         "meta": {
@@ -820,7 +854,7 @@ def main():
             "sources": links,
             # "live": the page reads the current forecast from there when it can
             "forecast": {**load_forecast(files["meteo"]), "live": RESOURCE_URLS.get("meteo")},
-            "edgeStride": 8,
+            "edgeStride": 5 + len(NOISE_PERIODS),
             "elevation": {"source": "ICGC MET5 (5 m)", "unit": "dm"},
             "noise": {"year": noise_year, "model": "raster", "periods": NOISE_PERIODS,
                       "sources": NOISE_SOURCES, "matched": matched},
@@ -833,7 +867,6 @@ def main():
         "refugis": rel(refugis),
         "lavabos": rel(lavabos),
         "jardins": rel(jardins),
-        "presets": [{"label": l, "a": snap(*a), "b": snap(*b)} for l, a, b in PRESETS],
     }
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"wrote {OUT} ({OUT.stat().st_size / 1024:.0f} KB)")

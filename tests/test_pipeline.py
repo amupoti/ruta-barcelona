@@ -357,6 +357,46 @@ class Addresses(unittest.TestCase):
         self.assertEqual(len(streets), 3)
 
 
+class Refuges(unittest.TestCase):
+    def test_names(self):
+        cases = [
+            (("Refugi climàtic", "Parròquia de Crist Rei"), "Parròquia de Crist Rei"),
+            (("Refugi Cilmàtic", "Parròquia de Sant Vicenç de Sarrià"), "Parròquia de Sant Vicenç de Sarrià"),
+            (("Refugi Climàtic Pati d'Escola Bressol", "Escola Bressol Municipal Pau"), "Escola Bressol Municipal Pau (pati)"),
+            (("Refugi Climàtic de la Biblioteca", "Escola Mercè Rodoreda"), "Escola Mercè Rodoreda (Biblioteca)"),
+            (("Piscina Descoberta", "Centre Esportiu Municipal Guinardó"), "Centre Esportiu Municipal Guinardó (Piscina Descoberta)"),
+            (("Supermercat Consum *Balmes", ""), "Supermercat Consum (Balmes)"),
+            (("Refugi Climàtic *Plaça de la Farga", ""), "Plaça de la Farga"),
+            (("Espai Ajardinat Via Trajana *Refugi Climàtic", ""), "Espai Ajardinat Via Trajana"),
+            (("Centre Cívic  Parc Sandaru ", ""), "Centre Cívic Parc Sandaru"),
+        ]
+        for (name, inst), want in cases:
+            with self.subTest(name=name):
+                self.assertEqual(build.refuge_name(name, inst)[1], want)
+
+    def test_one_point_per_building_without_closed_ones(self):
+        rows = [  # register, name, institution, x, y, street, number
+            ("1", "Biblioteca El Clot", "", 100.2, 200.4, "Carrer A", "1"),
+            ("2", "Disseny Hub Barcelona", "", 100.4, 200.2, "Carrer A", "1"),
+            ("3", "Piscina Coberta", "CEM Nord", 300, 400, "Carrer B", "2"),
+            ("4", "Piscina Descoberta", "CEM Nord", 300, 400, "Carrer B", "2"),
+            ("5", "Ecos *Tancat per obres", "", 500, 600, "Carrer C", "3"),
+            ("6", "Refugi climàtic", "", 700, 800, "Carrer de la Pau", "12"),
+            ("6", "Refugi climàtic", "", 700, 800, "Carrer de la Pau", "12"),  # same register again
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp) / "refugis.csv"
+            with open(p, "w", newline="", encoding="utf-16") as f:
+                w = csv.writer(f)
+                w.writerow(["register_id", "name", "institution_name", "geo_epgs_25831_x", "geo_epgs_25831_y",
+                            "addresses_road_name", "addresses_start_street_number"])
+                w.writerows(rows)
+            with redirect_stdout(io.StringIO()):
+                pts = build.load_refuges(p)
+        self.assertEqual(pts, [(100.2, 200.4, "Biblioteca El Clot · Disseny Hub Barcelona"), (300, 400, "CEM Nord"),
+                               (700, 800, "Carrer de la Pau 12")])
+
+
 class Forecast(unittest.TestCase):
     def test_reads_the_barcelones_block(self):
         xml = ('<prediccions datacreacio="2026-12-12T10:00"><prediccio idcomarca="11"><variable data="12-12-2026" '

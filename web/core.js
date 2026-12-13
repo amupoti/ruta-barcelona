@@ -17,15 +17,15 @@
       NX: new Float64Array(n), NY: new Float64Array(n), NZ: new Float32Array(n),
       hasZ: Array.isArray(D.elev) && D.elev.length === n,
       EA: new Int32Array(m), EB: new Int32Array(m), EL: new Float32Array(m), ES: new Uint8Array(m), EN: new Int32Array(m),
-      NDB: {}, NSRC: {}, AS: new Int32Array(n + 1), AE: new Int32Array(2 * m), bbox: null
+      NDB: new Uint8Array(m), NSRC: new Uint8Array(m), AS: new Int32Array(n + 1), AE: new Int32Array(2 * m), bbox: null
     };
     for (let i = 0; i < n; i++) { g.NX[i] = D.nodes[2 * i]; g.NY[i] = D.nodes[2 * i + 1]; }
     if (g.hasZ) for (let i = 0; i < n; i++) g.NZ[i] = D.elev[i] / 10;
-    for (const p of 'DEN') { g.NDB[p] = new Uint8Array(m); g.NSRC[p] = new Uint8Array(m); }
     for (let e = 0; e < m; e++) {
       const k = K * e;
       g.EA[e] = D.edges[k]; g.EB[e] = D.edges[k + 1]; g.EL[e] = D.edges[k + 2]; g.ES[e] = D.edges[k + 3]; g.EN[e] = D.edges[k + 4];
-      [...'DEN'].forEach((p, j) => { const v = D.edges[k + 5 + j] ?? 550; g.NDB[p][e] = Math.floor(v / 10); g.NSRC[p][e] = v % 10; });
+      // daytime noise, dB × 10 + main source (files before 2026-12 add evening and night after it)
+      const v = D.edges[k + 5] ?? 550; g.NDB[e] = Math.floor(v / 10); g.NSRC[e] = v % 10;
     }
     for (let e = 0; e < m; e++) { g.AS[g.EA[e] + 1]++; g.AS[g.EB[e] + 1]++; }
     for (let i = 0; i < n; i++) g.AS[i + 1] += g.AS[i];
@@ -39,9 +39,9 @@
 
   // Penalty 0..1 per edge: the part without shade, or the noise between 50 and 75 dB.
   const noiseBad = db => Math.max(0, Math.min(1, (db - 50) / 25));
-  function badness(g, mode, period, out) {
+  function badness(g, mode, out) {
     out = out || new Float32Array(g.m);
-    const nd = g.NDB[period];
+    const nd = g.NDB;
     for (let e = 0; e < g.m; e++) out[e] = mode === 'fresca' ? 1 - g.ES[e] / 100 : noiseBad(nd[e]);
     return out;
   }
@@ -91,8 +91,8 @@
   }
 
   // Length, shade, noise (energetic mean and metres per band) and climbs of a route.
-  function routeStats(g, r, period) {
-    const nd = g.NDB[period];
+  function routeStats(g, r) {
+    const nd = g.NDB;
     let L = 0, S = 0, E = 0, q = 0, md = 0, ld = 0;
     for (const e of r.edges) {
       const l = g.EL[e], db = nd[e];

@@ -40,7 +40,9 @@ class Data(unittest.TestCase):
     def test_meta(self):
         m = D["meta"]
         self.assertRegex(m["generated"], r"^\d{4}-\d\d-\d\d \d\d:\d\d$")
-        self.assertEqual(K, 8)
+        self.assertEqual(K, 6)  # daytime noise only
+        self.assertEqual(m["noise"]["periods"], ["D"])
+        self.assertNotIn("presets", D)
         self.assertEqual(m["noise"]["model"], "raster")
         self.assertGreaterEqual(int(m["noise"]["year"]), 2022)
         for key in ("graf", "arbrat_viari", "soroll", "fonts", "refugis", "lavabos", "jardins", "adreces", "elevacio"):
@@ -74,10 +76,8 @@ class Data(unittest.TestCase):
         m = len(D["edges"]) // K
         shade = sum(D["edges"][K * e + 3] for e in range(m)) / m
         day = sum(D["edges"][K * e + 5] // 10 for e in range(m)) / m
-        night = sum(D["edges"][K * e + 7] // 10 for e in range(m)) / m
         self.assertTrue(35 < shade < 75, shade)
         self.assertTrue(50 < day < 70, day)
-        self.assertLess(night, day)
 
     def test_elevation(self):
         self.assertEqual(len(D["elev"]), N)
@@ -99,10 +99,17 @@ class Data(unittest.TestCase):
             for x, y, *_ in pts:
                 self.assertTrue(-500 < x < 16000 and -500 < y < 18000, (kind, x, y))
 
-    def test_presets(self):
-        self.assertEqual([p["label"] for p in D["presets"]], ["Pl. Catalunya → Sagrada Família", "Pl. del Sol → Park Güell"])
-        for p in D["presets"]:
-            self.assertTrue(0 <= p["a"] < N and 0 <= p["b"] < N and p["a"] != p["b"], p)
+    def test_refuges(self):
+        names = [p[2] for p in D["refugis"]]
+        self.assertGreater(len(names), 450)  # the 2026 network has more than 500, some share a building
+        for n in names:
+            self.assertTrue(n and n == n.strip() and "  " not in n and "*" not in n, n)
+            self.assertNotRegex(n.lower(), r"refugi c[il]+m[àa]tic|tancat", n)
+        self.assertEqual(len(set(map(tuple, (p[:2] for p in D["refugis"])))), len(names))
+        joined = "\n".join(names)
+        for place in ("Biblioteca El Clot - Josep Benet · Disseny Hub Barcelona", "Parròquia de Crist Rei",
+                      "Supermercat Consum (Balmes)", "Plaça de la Farga"):
+            self.assertIn(place, joined)
 
 
 class Addresses(unittest.TestCase):

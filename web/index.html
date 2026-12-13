@@ -142,7 +142,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
     <fieldset id="layers">
       <label><input type="checkbox" id="l-color" checked> Colors del mapa</label>
       <label><input type="checkbox" id="l-fonts" checked><i class="sym water" data-sym="water"></i> Fonts</label>
-      <label><input type="checkbox" id="l-refugis" checked><i class="sym ref" data-sym="ref"></i> Refugis climàtics</label>
+      <label><input type="checkbox" id="l-refugis" checked><i class="sym ref" data-sym="ref"></i> Refugis climàtics <small>(a l'estiu)</small></label>
       <label><input type="checkbox" id="l-lavabos" checked><i class="sym wc" data-sym="wc"></i> Lavabos</label>
       <label><input type="checkbox" id="l-jardins" checked><i class="sym garden" data-sym="garden"></i> Jardins d'illa</label>
     </fieldset>
@@ -176,7 +176,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const cv = $('#map'), ctx = cv.getContext('2d'), wrap = $('#mapwrap');
 const KEY = 'ruta-barcelona:v1', SPEED = 75; // m per minute, 4.5 km/h
-const PERIODS = {D: 'de dia', E: 'al vespre', N: 'de nit'};
 const SRC = ['', 'trànsit', 'grans infraestructures', 'tren', 'indústria', 'oci i lleure', 'vianants', 'patis escolars'];
 const MODES = {
   fresca: {title: 'Ruta fresca', lede: "Camina per l'ombra dels arbres de Barcelona.", w: 'Quanta ombra vols?', hi: 'Més ombra',
@@ -185,11 +184,11 @@ const MODES = {
     lo: 'Sorollós (75 dB o més)', legHi: 'Tranquil (50 dB o menys)', route: 'Ruta tranquil·la', grad: ['--loud', '--mid', '--quiet']}
 };
 const hour = new Date().getHours();
-const st = {mode: 'soroll', period: 'D', w: {fresca: 60, soroll: 60},
+const st = {mode: 'soroll', w: {fresca: 60, soroll: 60},
   a: null, b: null, label: {a: null, b: null}, next: 'a', layers: {color: true, fonts: true, refugis: true, lavabos: true, jardins: true}, routes: null, stops: null};
 const view = {cx: 0, cy: 0, s: 0.05};
 let G, NZ, HASZ = false;
-let D, NX, NY, SX, SY, EA, EB, EL, ES, EN, NDB = {}, NSRC = {}, BAD, AS, AE, buckets = [], W = 0, H = 0, dpr = 1, pal = {}, queued = false, bbox;
+let D, NX, NY, SX, SY, EA, EB, EL, ES, EN, NDB, NSRC, BAD, AS, AE, buckets = [], W = 0, H = 0, dpr = 1, pal = {}, queued = false, bbox;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const fmtLen = m => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toLocaleString('ca', {maximumFractionDigits: 1, minimumFractionDigits: 1})} km`;
@@ -279,7 +278,7 @@ function init(data) {
   $('#streets').innerHTML = [...new Set(D.names.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ca')).map(s => `<option value="${esc(s)}">`).join('');
   const mt = D.meta;
   $('#how-shade').textContent = `Ombra: es calcula amb ${mt.trees.toLocaleString('ca')} arbres de carrer, parcs i zones verdes. Cada arbre a menys de ${mt.maxPerp} m de l'eix del carrer cobreix el tros que queda sota la copa, amb un radi segons la seva categoria de mida (de ${mt.crown.PRIMERA} m a ${mt.crown.EXEMPLAR} m; les palmeres compten menys). La ruta fresca fa pagar més cada metre al sol, tant com indiqui el control.`;
-  $('#how-noise').textContent = mt.noise ? `Soroll: ve del mapa estratègic de soroll de ${mt.noise.year}, un model del nivell sonor cada 2 m de dia (7–21 h), al vespre (21–23 h) i de nit (23–7 h). Per a cada tram fem la mitjana energètica al llarg del carrer, sense les cruïlles, i en guardem la font principal: trànsit, tren, indústria o oci i lleure. Cada dB per sobre de 50 penalitza, fins al màxim a 75 dB. El mapa és de ${mt.noise.year} i no recull els canvis posteriors${+mt.noise.year < 2023 ? ", com els eixos verds de l'Eixample inaugurats el 2023" : ''}.` : '';
+  $('#how-noise').textContent = mt.noise ? `Soroll: ve del mapa estratègic de soroll de ${mt.noise.year}, un model del nivell sonor de dia (7–21 h) cada 2 m. Per a cada tram fem la mitjana energètica al llarg del carrer, sense les cruïlles, i en guardem la font principal: trànsit, tren, indústria o oci i lleure. Cada dB per sobre de 50 penalitza, fins al màxim a 75 dB. El mapa és de ${mt.noise.year} i no recull els canvis posteriors${+mt.noise.year < 2023 ? ", com els eixos verds de l'Eixample inaugurats el 2023" : ''}.` : '';
   $('#src').innerHTML = `Dades d'Open Data BCN, preparades el ${esc(mt.generated)}: ` + Object.entries({graf: 'graf de carrers', arbrat_viari: 'arbrat viari', arbrat_parcs: 'arbrat de parcs', arbrat_zona: 'arbrat de zona', soroll: 'mapa de soroll', fonts: 'fonts', refugis: 'refugis climàtics', lavabos: 'lavabos', jardins: "jardins d'interior d'illa", adreces: "adreces d'edificis", meteo: 'previsió SMC'}).filter(([k]) => mt.sources[k]).map(([k, l]) => `<a href="${esc(mt.sources[k])}" target="_blank" rel="noopener">${l}</a>`).join(', ') + '.';
   $('#how-elev').textContent = HASZ ? "Pujada i baixada: l'altitud de cada cruïlla ve del model del terreny de 5 m de l'ICGC. Sumem els desnivells del recorregut en el sentit de la marxa, sense comptar les oscil·lacions de menys d'1 m. La rampa màxima és el pendent més fort d'un tram de 15 m o més entre dues cruïlles: dins d'un tram hi pot haver trossos més drets, i les escales compten com a pendent." : '';
   if (HASZ && mt.sources.elevacio) $('#src').insertAdjacentHTML('beforeend', ` Altituds: <a href="${esc(mt.sources.elevacio)}" target="_blank" rel="noopener">model d'elevacions del terreny de l'ICGC</a> (CC BY 4.0).`);
@@ -324,14 +323,14 @@ function renderWx() {
 /* ---------- profile: badness 0..1 per edge, buckets for colouring ---------- */
 function applyProfile() {
   const m = G.m;
-  RB.badness(G, st.mode, st.period, BAD);
+  RB.badness(G, st.mode, BAD);
   buckets = Array.from({length: 11}, () => []);
   for (let e = 0; e < m; e++) buckets[Math.round((1 - BAD[e]) * 10)].push(e);
 }
 
 /* ---------- routing ---------- */
 const shortest = (a, b, k) => RB.shortest(G, a, b, k, BAD);
-const stats = r => Object.assign(r, RB.routeStats(G, r, st.period));
+const stats = r => Object.assign(r, RB.routeStats(G, r));
 const stopsNear = r => RB.stopsNear(G, D, r);
 
 function compute() {
@@ -379,7 +378,7 @@ function renderRes() {
     sum = same ? 'La ruta més curta ja és la més fresca.' : `La ruta fresca ${cost} i t'estalvia <em>${fmtLen(Math.max(0, short.sun - best.sun))} de sol</em>.`;
   } else {
     const saved = short.loud - best.loud, drop = Math.round(short.db) - Math.round(best.db);
-    sum = same ? `La ruta més curta ja és la més tranquil·la ${PERIODS[st.period]}.`
+    sum = same ? `La ruta més curta ja és la més tranquil·la.`
       : `La ruta tranquil·la ${cost}` + (saved >= 10 ? ` i et treu <em>${fmtLen(saved)} de carrers sorollosos</em>` : '') +
         (drop > 0 ? `${saved >= 10 ? ';' : ' i'} el soroll mitjà baixa <em>de ${Math.round(short.db)} a ${Math.round(best.db)} dB</em>` : '') + '.';
   }
@@ -597,7 +596,7 @@ function hover(x, y) {
     if (best < 0 || view.s < 0.2) { tip.style.display = 'none'; return; }
     const nm = D.names[EN[best]] || 'Carrer sense nom';
     if (st.mode === 'fresca') tip.textContent = `${nm} · ${ES[best]}% a l'ombra`;
-    else { const src = SRC[NSRC[st.period][best]]; tip.textContent = `${nm} · ${NDB[st.period][best]} dB ${PERIODS[st.period]}${src ? ' · sobretot ' + src : ''}`; }
+    else { const src = SRC[NSRC[best]]; tip.textContent = `${nm} · ${NDB[best]} dB de dia${src ? ' · sobretot ' + src : ''}`; }
     tip.style.left = hx + 'px'; tip.style.top = hy + 'px'; tip.style.display = 'block';
   });
 }
