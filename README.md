@@ -86,7 +86,7 @@ La resta venen d'[Open Data BCN](https://opendata-ajuntament.barcelona.cat/), de
 
 - **Ombra:** només es compta la dels arbres, segons la mida de cada exemplar. La dels edificis no es té en compte.
 - **Soroll:** és el de dia (7–21 h) del mapa de 2022, que no recull els canvis posteriors, com els eixos verds de l'Eixample del 2023.
-- **Refugis climàtics:** són la xarxa d'estiu de l'Ajuntament, que funciona més o menys de mitjans de juny a mitjans de setembre. La resta de l'any, els espais tenen el seu horari habitual i no fan de refugi. Els que comparteixen edifici surten com un sol punt, i els que la llista marca com a tancats no hi surten.
+- **Refugis climàtics:** surten tots els de la llista d'Open Data. L'Ajuntament diu que la xarxa té més de 500 espais a l'estiu i més de 300 a l'hivern, però la llista no diu quins funcionen en cada època, i alguns registres no s'actualitzen des del 2025. Els que comparteixen edifici surten com un sol punt, i els que la llista marca com a tancats no hi surten.
 - **Carrers:** el graf és del 2019 i els trams són línies rectes entre cruïlles. Els carrers rebatejats després surten amb el nom antic al mapa, però es poden buscar pel nom nou.
 - **Adreces:** la ruta comença i acaba a la cruïlla més propera al portal, no al portal mateix.
 - **Altitud:** només es té en compte la de les cruïlles, així que la rampa màxima és la mitjana de cada tram. Els ponts i passos elevats prenen l'altitud del terreny de sota.
