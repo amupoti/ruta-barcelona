@@ -670,13 +670,12 @@ for (const k of Object.keys(st.layers)) {
 }
 
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({v: D.meta.generated, a: st.a, b: st.b, label: st.label, w: st.w, mode: st.mode, layers: st.layers})); } catch (_) {}
+  try { localStorage.setItem(KEY, JSON.stringify({v: D.meta.generated, a: st.a, b: st.b, label: st.label, w: st.w, layers: st.layers})); } catch (_) {}
 }
 function restore() {
   try {
     const o = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (!o) return false;
-    if (o.mode && MODES[o.mode]) st.mode = o.mode;
     if (o.w && typeof o.w === 'object') Object.assign(st.w, o.w);
     const {shade, ...rest} = o.layers || {};
     Object.assign(st.layers, rest);
